@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { getAccount } from "@/lib/appwrite";
 import type { RegisterInput } from "@/lib/auth-schemas";
 
-export type AuthUser = Models.User<Models.Preferences>;
+export type AuthUser = Models.User<Models.DefaultPreferences>;
 
 type AuthContextValue = {
   user: AuthUser | null;
