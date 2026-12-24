@@ -1,7 +1,8 @@
 # CBC NEXUS roadmap
 
 - [x] Phase 1a: brand look and public website pages
-- [ ] Phase 1b: sign-in, registration, database and permissions — waits on the backend answer (Appwrite details or Lovable Cloud)
+- [x] Phase 1b (part): sign-in and registration on Appwrite
+- [ ] Admin portal — waits on the owner's answer: keep accounts on Appwrite or move them to Lovable Cloud
 - [x] Match landing page to reference image 2 (fonts, hero, menu)
 - [ ] Design the CBC NEXUS logo (open book + graduation cap, purple and white, wordmark) and use it across the site and browser tab
 - [ ] "Watch Promo" button — waits on a promo video
