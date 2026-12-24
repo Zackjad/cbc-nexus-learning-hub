@@ -4,18 +4,12 @@ import { useState, type FormEvent } from "react";
 import { AuthCard, authInputClass, Field, FormError } from "@/components/site/AuthCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { describeAuthError, getAccount } from "@/lib/appwrite";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { describeAuthError } from "@/lib/auth-errors";
 import { fieldErrors, resetPasswordSchema, type FieldErrors } from "@/lib/auth-schemas";
 
 export const Route = createFileRoute("/reset-password")({
-  validateSearch: (search): { userId?: string; secret?: string } => {
-    const userId = search["userId"];
-    const secret = search["secret"];
-    return {
-      ...(typeof userId === "string" ? { userId } : {}),
-      ...(typeof secret === "string" ? { secret } : {}),
-    };
-  },
   head: () => ({
     meta: [
       { title: "Choose a New Password — CBC NEXUS" },
@@ -31,7 +25,8 @@ export const Route = createFileRoute("/reset-password")({
 });
 
 function Page() {
-  const { userId, secret } = Route.useSearch();
+  // The emailed link signs the person in for the purpose of choosing a new password.
+  const { user, loading } = useAuth();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -39,7 +34,15 @@ function Page() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
-  if (!userId || !secret) {
+  if (loading) {
+    return (
+      <AuthCard title="Choose a new password">
+        <p className="text-center text-muted-foreground">Checking your link…</p>
+      </AuthCard>
+    );
+  }
+
+  if (!user && !done) {
     return (
       <AuthCard
         title="Reset link not valid"
@@ -54,9 +57,9 @@ function Page() {
 
   if (done) {
     return (
-      <AuthCard title="Password changed" intro="You can now sign in with your new password.">
+      <AuthCard title="Password changed" intro="Your new password is saved.">
         <Button asChild variant="hero" size="xl" className="w-full">
-          <Link to="/login">Sign In</Link>
+          <Link to="/account">Go to My Account</Link>
         </Button>
       </AuthCard>
     );
@@ -64,7 +67,6 @@ function Page() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!userId || !secret) return;
     setFormError(null);
     const parsed = resetPasswordSchema.safeParse({ password, confirm });
     if (!parsed.success) {
@@ -74,7 +76,8 @@ function Page() {
     setErrors({});
     setBusy(true);
     try {
-      await getAccount().updateRecovery({ userId, secret, password: parsed.data.password });
+      const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+      if (error) throw error;
       setDone(true);
     } catch (error) {
       setFormError(describeAuthError(error));

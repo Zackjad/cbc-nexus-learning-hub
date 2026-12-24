@@ -32,5 +32,5 @@ use the editor.
 ## Project rules
 - Public marketing pages share `src/components/site/*` and copy in `src/lib/site-content.ts`; header and footer live in `__root.tsx`. Why: one place per shared piece until content moves to admin-managed data.
 - Single dark theme defined on `:root` in `src/styles.css`; no light mode. Why: the brand is dark-only.
-- Accounts and sign-in run on the owner's Appwrite project, reached from the browser through `src/lib/appwrite.ts`; sign-in state comes from `useAuth` (`src/hooks/use-auth.tsx`). Lovable Cloud is enabled (owner's choice) for app data and server-side work; do not move sign-in to it unless the owner asks. Why: the owner chose Appwrite for accounts, then switched Cloud on.
-- Account preferences (`accountType`, `grade`, `school`) are self-reported and user-editable: never use them for access checks; permissions must come from server-set Appwrite labels or teams. Why: anyone can change their own preferences.
+- Backend is Lovable Cloud (accounts, database); Appwrite was removed. `AuthProvider` in `src/hooks/use-auth.tsx` holds the app's only auth listener; signed-in pages live under `src/routes/_authenticated/`. Why: the owner moved everything to Cloud.
+- Profile fields (`account_type`, `grade`, `school`) are self-reported and user-editable: never use them for access checks; permissions come from `public.user_roles` via `is_admin()`/`has_role()`; roles are granted only from the backend, or reserved by email in `pending_role_grants` and applied on email confirmation. Why: anyone can change their own profile.

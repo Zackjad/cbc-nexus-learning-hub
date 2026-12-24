@@ -1,12 +1,14 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { AuthCard, FormError } from "@/components/site/AuthCard";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
-import { describeAuthError } from "@/lib/appwrite";
+import { isAdminQuery, profileQuery } from "@/lib/account-queries";
+import { describeAuthError } from "@/lib/auth-errors";
 
-export const Route = createFileRoute("/account")({
+export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
     meta: [
       { title: "My Account — CBC NEXUS" },
@@ -18,44 +20,49 @@ export const Route = createFileRoute("/account")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  loader: async ({ context }) => {
+    await Promise.all([
+      context.queryClient.ensureQueryData(profileQuery(context.userId)),
+      context.queryClient.ensureQueryData(isAdminQuery(context.userId)),
+    ]);
+  },
+  errorComponent: AccountError,
+  notFoundComponent: AccountError,
   component: Page,
 });
 
+function AccountError() {
+  return (
+    <AuthCard title="My Account" intro="We could not load your account. Please try again.">
+      <Button asChild variant="hero" size="xl" className="w-full">
+        <Link to="/">Go home</Link>
+      </Button>
+    </AuthCard>
+  );
+}
+
 function Page() {
-  const { user, loading, signOut } = useAuth();
+  const { userId } = Route.useRouteContext();
+  const { user, signOut } = useAuth();
+  const { data: profile } = useSuspenseQuery(profileQuery(userId));
+  const { data: isAdmin } = useSuspenseQuery(isAdminQuery(userId));
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
 
-  if (loading) {
-    return (
-      <AuthCard title="My Account">
-        <p className="text-center text-muted-foreground">Loading your account…</p>
-      </AuthCard>
-    );
-  }
-
-  if (!user) {
-    return (
-      <AuthCard title="Please sign in" intro="You need to sign in to see your account.">
-        <Button asChild variant="hero" size="xl" className="w-full">
-          <Link to="/login">Sign In</Link>
-        </Button>
-      </AuthCard>
-    );
-  }
-
-  const type = user.prefs["accountType"];
+  const type = profile?.account_type;
+  const name = profile?.full_name ?? "";
   const rows: [string, string][] = [
-    ["Name", user.name],
-    ["Email", user.email],
+    ["Name", name || "Not set"],
+    ["Email", profile?.email ?? user?.email ?? ""],
     ["Account type", type === "teacher" ? "Teacher" : type === "student" ? "Student" : "Not set"],
   ];
-  if (typeof user.prefs["grade"] === "string") rows.push(["Grade", `Grade ${user.prefs["grade"]}`]);
-  if (typeof user.prefs["school"] === "string") rows.push(["School", user.prefs["school"]]);
+  if (profile?.grade != null) rows.push(["Grade", `Grade ${profile.grade}`]);
+  if (profile?.school) rows.push(["School", profile.school]);
+  if (isAdmin) rows.push(["Access", "Administrator"]);
 
   return (
     <AuthCard
-      title={`Welcome, ${user.name || "learner"}`}
+      title={`Welcome, ${name || "learner"}`}
       intro="Your dashboard is being built. For now, here are your account details."
     >
       <FormError message={error} />
@@ -70,14 +77,19 @@ function Page() {
           </div>
         ))}
       </dl>
+      {isAdmin ? (
+        <Button asChild variant="hero" size="xl" className="mt-8 w-full">
+          <Link to="/admin">Open Admin Portal</Link>
+        </Button>
+      ) : null}
       <Button
         variant="glass"
         size="xl"
-        className="mt-8 w-full"
+        className={isAdmin ? "mt-3 w-full" : "mt-8 w-full"}
         onClick={async () => {
           try {
             await signOut();
-            await navigate({ to: "/" });
+            await navigate({ to: "/login", replace: true });
           } catch (e) {
             setError(describeAuthError(e));
           }

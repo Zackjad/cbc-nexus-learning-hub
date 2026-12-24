@@ -4,7 +4,8 @@ import { useState, type FormEvent } from "react";
 import { AuthCard, authInputClass, Field, FormError } from "@/components/site/AuthCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { describeAuthError, getAccount } from "@/lib/appwrite";
+import { supabase } from "@/integrations/supabase/client";
+import { describeAuthError } from "@/lib/auth-errors";
 import { fieldErrors, forgotPasswordSchema, type FieldErrors } from "@/lib/auth-schemas";
 
 export const Route = createFileRoute("/forgot-password")({
@@ -39,10 +40,10 @@ function Page() {
     setErrors({});
     setBusy(true);
     try {
-      await getAccount().createRecovery({
-        email: parsed.data.email,
-        url: `${window.location.origin}/reset-password`,
+      const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+        redirectTo: `${window.location.origin}/reset-password`,
       });
+      if (error) throw error;
       setSent(true);
     } catch (error) {
       setFormError(describeAuthError(error));

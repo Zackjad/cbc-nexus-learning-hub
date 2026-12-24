@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
-import { describeAuthError } from "@/lib/appwrite";
+import { describeAuthError } from "@/lib/auth-errors";
 import {
   fieldErrors,
   GRADES,
@@ -56,6 +56,7 @@ function Page() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmEmail, setConfirmEmail] = useState(false);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -75,13 +76,27 @@ function Page() {
     setErrors({});
     setBusy(true);
     try {
-      await register(parsed.data);
-      await navigate({ to: "/account" });
+      const outcome = await register(parsed.data);
+      if (outcome === "confirm-email") setConfirmEmail(true);
+      else await navigate({ to: "/account" });
     } catch (error) {
       setFormError(describeAuthError(error));
     } finally {
       setBusy(false);
     }
+  }
+
+  if (confirmEmail) {
+    return (
+      <AuthCard
+        title="Check your email"
+        intro="We sent you a link to confirm your email address. Open it to finish creating your account."
+      >
+        <Button asChild variant="glass" size="xl" className="w-full">
+          <Link to="/login">Back to Sign In</Link>
+        </Button>
+      </AuthCard>
+    );
   }
 
   return (

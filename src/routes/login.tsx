@@ -5,7 +5,7 @@ import { AuthCard, authInputClass, Field, FormError } from "@/components/site/Au
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/use-auth";
-import { describeAuthError } from "@/lib/appwrite";
+import { describeAuthError } from "@/lib/auth-errors";
 import { fieldErrors, loginSchema, type FieldErrors } from "@/lib/auth-schemas";
 
 export const Route = createFileRoute("/login")({
