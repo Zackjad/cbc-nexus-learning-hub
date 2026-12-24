@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Public marketing pages share `src/components/site/*` and copy in `src/lib/site-content.ts`; header and footer live in `__root.tsx`. Why: one place per shared piece until content moves to admin-managed data.
+- Single dark theme defined on `:root` in `src/styles.css`; no light mode. Why: the brand is dark-only.
