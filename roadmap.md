@@ -3,7 +3,7 @@
 - [x] Phase 1a: brand look and public website pages
 - [ ] Phase 1b: sign-in, registration, database and permissions — waits on the backend answer (Appwrite details or Lovable Cloud)
 - [x] Match landing page to reference image 2 (fonts, hero, menu)
-- [ ] Swap in the approved logo — waits on a full-size logo file
+- [ ] Design the CBC NEXUS logo (open book + graduation cap, purple and white, wordmark) and use it across the site and browser tab
 - [ ] "Watch Promo" button — waits on a promo video
 - [ ] Contact form and support tickets — needs the backend
 - [ ] Phase 2: student and teacher dashboards, classes, lessons, assignments

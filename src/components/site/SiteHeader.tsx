@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useAuth } from "@/hooks/use-auth";
 import { features } from "@/lib/site-content";
 
 const linkClass =
@@ -25,6 +26,7 @@ const resourceLinks = [
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  const { user } = useAuth();
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-xl">
@@ -77,12 +79,20 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <Button asChild variant="ghost" className="rounded-full">
-            <Link to="/login">Login</Link>
-          </Button>
-          <Button asChild variant="hero">
-            <Link to="/register">Create Account</Link>
-          </Button>
+          {user ? (
+            <Button asChild variant="hero">
+              <Link to="/account">My Account</Link>
+            </Button>
+          ) : (
+            <>
+              <Button asChild variant="ghost" className="rounded-full">
+                <Link to="/login">Login</Link>
+              </Button>
+              <Button asChild variant="hero">
+                <Link to="/register">Create Account</Link>
+              </Button>
+            </>
+          )}
         </div>
 
         <Sheet open={open} onOpenChange={setOpen}>
@@ -116,16 +126,26 @@ export function SiteHeader() {
                 </Link>
               ))}
               <div className="mt-4 grid gap-2">
-                <Button asChild variant="glass" size="xl">
-                  <Link to="/login" onClick={close}>
-                    Sign In
-                  </Link>
-                </Button>
-                <Button asChild variant="hero" size="xl">
-                  <Link to="/register" onClick={close}>
-                    Create Account
-                  </Link>
-                </Button>
+                {user ? (
+                  <Button asChild variant="hero" size="xl">
+                    <Link to="/account" onClick={close}>
+                      My Account
+                    </Link>
+                  </Button>
+                ) : (
+                  <>
+                    <Button asChild variant="glass" size="xl">
+                      <Link to="/login" onClick={close}>
+                        Sign In
+                      </Link>
+                    </Button>
+                    <Button asChild variant="hero" size="xl">
+                      <Link to="/register" onClick={close}>
+                        Create Account
+                      </Link>
+                    </Button>
+                  </>
+                )}
               </div>
             </nav>
           </SheetContent>

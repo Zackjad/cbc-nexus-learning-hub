@@ -1,15 +1,23 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
 
-import { Logo } from "@/components/site/Logo";
+import { AuthCard, authInputClass, Field, FormError } from "@/components/site/AuthCard";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useAuth } from "@/hooks/use-auth";
+import { describeAuthError } from "@/lib/appwrite";
+import { fieldErrors, loginSchema, type FieldErrors } from "@/lib/auth-schemas";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
       { title: "Sign In — CBC NEXUS" },
-      { name: "description", content: "Sign In for CBC NEXUS students and teachers." },
+      { name: "description", content: "Sign in to your CBC NEXUS student or teacher account." },
       { property: "og:title", content: "Sign In — CBC NEXUS" },
-      { property: "og:description", content: "Sign In for CBC NEXUS students and teachers." },
+      {
+        property: "og:description",
+        content: "Sign in to your CBC NEXUS student or teacher account.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -18,16 +26,75 @@ export const Route = createFileRoute("/login")({
 });
 
 function Page() {
+  const { signIn } = useAuth();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setFormError(null);
+    const parsed = loginSchema.safeParse({ email: email.trim(), password });
+    if (!parsed.success) {
+      setErrors(fieldErrors(parsed.error));
+      return;
+    }
+    setErrors({});
+    setBusy(true);
+    try {
+      await signIn(parsed.data.email, parsed.data.password);
+      await navigate({ to: "/account" });
+    } catch (error) {
+      setFormError(describeAuthError(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <section className="bg-aurora px-4 py-20 sm:py-28">
-      <div className="mx-auto max-w-md rounded-[2rem] border border-border bg-gradient-panel p-8 text-center shadow-card sm:p-10">
-        <Logo className="justify-center" />
-        <h1 className="mt-8 text-3xl font-bold">Welcome Back</h1>
-        <p className="mt-4 text-muted-foreground">Signing in is not open yet. It opens together with student and teacher accounts when CBC NEXUS launches.</p>
-        <Button asChild variant="glass" size="xl" className="mt-8">
-          <Link to="/">Back to home</Link>
+    <AuthCard title="Welcome Back" intro="Sign in to continue learning.">
+      <form onSubmit={onSubmit} noValidate className="grid gap-5">
+        <FormError message={formError} />
+        <Field id="email" label="Email" error={errors["email"]}>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={Boolean(errors["email"])}
+            className={authInputClass}
+          />
+        </Field>
+        <Field id="password" label="Password" error={errors["password"]}>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            aria-invalid={Boolean(errors["password"])}
+            className={authInputClass}
+          />
+        </Field>
+        <div className="text-right text-sm">
+          <Link to="/forgot-password" className="text-lilac underline-offset-4 hover:underline">
+            Forgot password?
+          </Link>
+        </div>
+        <Button type="submit" variant="hero" size="xl" disabled={busy}>
+          {busy ? "Signing in…" : "Sign In"}
         </Button>
-      </div>
-    </section>
+      </form>
+      <p className="mt-6 text-center text-sm text-muted-foreground">
+        New to CBC NEXUS?{" "}
+        <Link to="/register" className="text-lilac underline-offset-4 hover:underline">
+          Create Account
+        </Link>
+      </p>
+    </AuthCard>
   );
 }
