@@ -81,7 +81,7 @@ export function SiteHeader() {
         <div className="hidden items-center gap-2 lg:flex">
           {user ? (
             <Button asChild variant="hero">
-              <Link to="/account">My Account</Link>
+              <Link to="/dashboard">Dashboard</Link>
             </Button>
           ) : (
             <>
@@ -128,8 +128,8 @@ export function SiteHeader() {
               <div className="mt-4 grid gap-2">
                 {user ? (
                   <Button asChild variant="hero" size="xl">
-                    <Link to="/account" onClick={close}>
-                      My Account
+                    <Link to="/dashboard" onClick={close}>
+                      Dashboard
                     </Link>
                   </Button>
                 ) : (

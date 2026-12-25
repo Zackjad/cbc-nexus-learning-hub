@@ -3,6 +3,7 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
+  useMatches,
   useRouter,
   HeadContent,
   Scripts,
@@ -13,6 +14,7 @@ import { useEffect, type ReactNode } from "react";
 import { AuthProvider } from "@/hooks/use-auth";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteHeader } from "@/components/site/SiteHeader";
+import { Toaster } from "@/components/ui/sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -128,6 +130,8 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // Signed-in pages bring their own side menu instead of the public header and footer.
+  const inApp = useMatches({ select: (m) => m.some((x) => x.routeId === "/_authenticated") });
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -139,11 +143,12 @@ function RootComponent() {
         Skip to content
       </a>
       <AuthProvider>
-        <SiteHeader />
+        {inApp ? null : <SiteHeader />}
         <main id="main">
           <Outlet />
         </main>
-        <SiteFooter />
+        {inApp ? null : <SiteFooter />}
+        <Toaster theme="dark" position="top-center" />
       </AuthProvider>
     </QueryClientProvider>
   );

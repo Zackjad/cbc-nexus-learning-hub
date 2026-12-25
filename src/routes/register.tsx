@@ -78,7 +78,7 @@ function Page() {
     try {
       const outcome = await register(parsed.data);
       if (outcome === "confirm-email") setConfirmEmail(true);
-      else await navigate({ to: "/account" });
+      else await navigate({ to: "/dashboard" });
     } catch (error) {
       setFormError(describeAuthError(error));
     } finally {

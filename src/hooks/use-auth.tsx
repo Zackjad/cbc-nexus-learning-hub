@@ -63,7 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data, error } = await supabase.auth.signUp({
       email: input.email,
       password: input.password,
-      options: { emailRedirectTo: `${window.location.origin}/account`, data: details },
+      options: { emailRedirectTo: `${window.location.origin}/dashboard`, data: details },
     });
     if (error) throw error;
     // An existing email comes back as a user with no identities instead of an error.

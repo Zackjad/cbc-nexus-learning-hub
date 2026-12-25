@@ -14,6 +14,148 @@ export type Database = {
   }
   public: {
     Tables: {
+      assignments: {
+        Row: {
+          class_id: string
+          created_at: string
+          due_at: string | null
+          id: string
+          instructions: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          created_at?: string
+          due_at?: string | null
+          id?: string
+          instructions: string
+          title: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          due_at?: string | null
+          id?: string
+          instructions?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignments_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      class_members: {
+        Row: {
+          class_id: string
+          joined_at: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          joined_at?: string
+          student_id: string
+        }
+        Update: {
+          class_id?: string
+          joined_at?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_members_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_members_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      classes: {
+        Row: {
+          created_at: string
+          grade: number
+          id: string
+          join_code: string
+          name: string
+          subject: string
+          teacher_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          grade: number
+          id?: string
+          join_code?: string
+          name: string
+          subject: string
+          teacher_id: string
+        }
+        Update: {
+          created_at?: string
+          grade?: number
+          id?: string
+          join_code?: string
+          name?: string
+          subject?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "classes_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lessons: {
+        Row: {
+          class_id: string
+          content: string
+          created_at: string
+          id: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          content: string
+          created_at?: string
+          id?: string
+          title: string
+        }
+        Update: {
+          class_id?: string
+          content?: string
+          created_at?: string
+          id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lessons_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pending_role_grants: {
         Row: {
           created_at: string
@@ -67,6 +209,55 @@ export type Database = {
         }
         Relationships: []
       }
+      submissions: {
+        Row: {
+          answer: string
+          assignment_id: string
+          feedback: string | null
+          graded_at: string | null
+          id: string
+          level: Database["public"]["Enums"]["cbc_level"] | null
+          student_id: string
+          submitted_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer: string
+          assignment_id: string
+          feedback?: string | null
+          graded_at?: string | null
+          id?: string
+          level?: Database["public"]["Enums"]["cbc_level"] | null
+          student_id: string
+          submitted_at?: string
+        }
+        Update: {
+          answer?: string
+          assignment_id?: string
+          feedback?: string | null
+          graded_at?: string | null
+          id?: string
+          level?: Database["public"]["Enums"]["cbc_level"] | null
+          student_id?: string
+          submitted_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "submissions_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "submissions_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -94,6 +285,37 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      assignment_submissions: {
+        Args: { _assignment_id: string }
+        Returns: {
+          answer: string
+          feedback: string
+          graded_at: string
+          id: string
+          level: Database["public"]["Enums"]["cbc_level"]
+          student_id: string
+          student_name: string
+          submitted_at: string
+        }[]
+      }
+      class_roster: {
+        Args: { _class_id: string }
+        Returns: {
+          full_name: string
+          grade: number
+          joined_at: string
+          student_id: string
+        }[]
+      }
+      dashboard_summary: { Args: Record<PropertyKey, never>; Returns: Json }
+      grade_submission: {
+        Args: {
+          _feedback: string
+          _level: Database["public"]["Enums"]["cbc_level"]
+          _submission_id: string
+        }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -102,10 +324,52 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
+      is_assignment_teacher: {
+        Args: { _assignment_id: string }
+        Returns: boolean
+      }
+      is_class_member: { Args: { _class_id: string }; Returns: boolean }
+      is_class_teacher: { Args: { _class_id: string }; Returns: boolean }
+      join_class: { Args: { _code: string }; Returns: string }
+      my_assignments: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          class_id: string
+          class_name: string
+          created_at: string
+          due_at: string
+          id: string
+          is_teacher: boolean
+          my_level: Database["public"]["Enums"]["cbc_level"]
+          submission_count: number
+          submitted: boolean
+          title: string
+          to_mark_count: number
+        }[]
+      }
+      my_classes: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          grade: number
+          id: string
+          is_teacher: boolean
+          join_code: string
+          name: string
+          student_count: number
+          subject: string
+          teacher_name: string
+        }[]
+      }
+      submit_assignment: {
+        Args: { _answer: string; _assignment_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       account_type: "student" | "teacher"
       app_role: "admin" | "super_admin"
+      cbc_level: "EE" | "ME" | "AE" | "BE"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -235,6 +499,7 @@ export const Constants = {
     Enums: {
       account_type: ["student", "teacher"],
       app_role: ["admin", "super_admin"],
+      cbc_level: ["EE", "ME", "AE", "BE"],
     },
   },
 } as const

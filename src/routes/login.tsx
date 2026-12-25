@@ -46,7 +46,7 @@ function Page() {
     setBusy(true);
     try {
       await signIn(parsed.data.email, parsed.data.password);
-      await navigate({ to: "/account" });
+      await navigate({ to: "/dashboard" });
     } catch (error) {
       setFormError(describeAuthError(error));
     } finally {

@@ -41,7 +41,7 @@ function AdminError() {
   return (
     <AuthCard title="Admin Portal" intro="We could not load the dashboard. Please try again.">
       <Button asChild variant="hero" size="xl" className="w-full">
-        <Link to="/account">Back to My Account</Link>
+        <Link to="/dashboard">Back to Dashboard</Link>
       </Button>
     </AuthCard>
   );
@@ -58,7 +58,7 @@ function Page() {
         intro="Your account does not have administrator access."
       >
         <Button asChild variant="hero" size="xl" className="w-full">
-          <Link to="/account">Back to My Account</Link>
+          <Link to="/dashboard">Back to Dashboard</Link>
         </Button>
       </AuthCard>
     );

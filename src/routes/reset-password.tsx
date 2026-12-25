@@ -59,7 +59,7 @@ function Page() {
     return (
       <AuthCard title="Password changed" intro="Your new password is saved.">
         <Button asChild variant="hero" size="xl" className="w-full">
-          <Link to="/account">Go to My Account</Link>
+          <Link to="/dashboard">Go to Dashboard</Link>
         </Button>
       </AuthCard>
     );

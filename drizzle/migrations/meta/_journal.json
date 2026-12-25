@@ -15,6 +15,13 @@
       "when": 1798137909355,
       "tag": "0001_pending_role_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798238627122,
+      "tag": "0002_classes_lessons_assignments",
+      "breakpoints": true
     }
   ]
 }
