@@ -27,34 +27,3 @@ export const isAdminQuery = (userId: string) =>
       return data === true;
     },
   });
-
-export const ADMIN_USERS_PAGE_SIZE = 50;
-
-async function countProfiles(type?: "student" | "teacher") {
-  let query = supabase.from("profiles").select("id", { count: "exact", head: true });
-  if (type) query = query.eq("account_type", type);
-  const { count, error } = await query;
-  if (error) throw error;
-  return count ?? 0;
-}
-
-/** Live totals and the newest accounts. Only administrators receive other people's rows. */
-export const adminUsersQuery = () =>
-  queryOptions({
-    queryKey: ["admin", "users"],
-    queryFn: async () => {
-      const [total, students, teachers, list] = await Promise.all([
-        countProfiles(),
-        countProfiles("student"),
-        countProfiles("teacher"),
-        supabase
-          .from("profiles")
-          .select("id, full_name, email, account_type, grade, school, created_at")
-          .order("created_at", { ascending: false })
-          .order("id")
-          .limit(ADMIN_USERS_PAGE_SIZE),
-      ]);
-      if (list.error) throw list.error;
-      return { total, students, teachers, users: list.data };
-    },
-  });

@@ -1,55 +1,27 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { format } from "date-fns";
-import { GraduationCap, Presentation, Users } from "lucide-react";
+import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 
+import { AppError } from "@/components/app/parts";
 import { AuthCard } from "@/components/site/AuthCard";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { ADMIN_USERS_PAGE_SIZE, adminUsersQuery, isAdminQuery } from "@/lib/account-queries";
+import { isAdminQuery } from "@/lib/account-queries";
 
+// Shared frame of the admin pages. The check here only decides what to draw:
+// the database returns admin data to administrators and to nobody else.
 export const Route = createFileRoute("/_authenticated/admin")({
-  head: () => ({
-    meta: [
-      { title: "Admin Portal — CBC NEXUS" },
-      { name: "description", content: "CBC NEXUS administrator dashboard." },
-      { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Admin Portal — CBC NEXUS" },
-      { property: "og:description", content: "CBC NEXUS administrator dashboard." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
-  loader: async ({ context }) => {
+  beforeLoad: async ({ context }) => {
     const isAdmin = await context.queryClient.ensureQueryData(isAdminQuery(context.userId));
-    // The database returns other people's rows to administrators only; this just skips a wasted read.
-    if (isAdmin) await context.queryClient.ensureQueryData(adminUsersQuery());
+    return { isAdmin };
   },
-  errorComponent: AdminError,
-  notFoundComponent: AdminError,
-  component: Page,
+  errorComponent: () => <AppError message="We could not load the admin portal." />,
+  notFoundComponent: () => <AppError message="That admin page does not exist." />,
+  component: Layout,
 });
 
-function AdminError() {
-  return (
-    <AuthCard title="Admin Portal" intro="We could not load the dashboard. Please try again.">
-      <Button asChild variant="hero" size="xl" className="w-full">
-        <Link to="/dashboard">Back to Dashboard</Link>
-      </Button>
-    </AuthCard>
-  );
-}
+const tab =
+  "rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[status=active]:bg-gradient-brand data-[status=active]:text-primary-foreground";
 
-function Page() {
-  const { userId } = Route.useRouteContext();
-  const { data: isAdmin } = useSuspenseQuery(isAdminQuery(userId));
+function Layout() {
+  const { isAdmin } = Route.useRouteContext();
 
   if (!isAdmin) {
     return (
@@ -63,85 +35,26 @@ function Page() {
       </AuthCard>
     );
   }
-  return <Dashboard />;
-}
-
-function Dashboard() {
-  const { data } = useSuspenseQuery(adminUsersQuery());
-  const cards = [
-    { label: "Total users", value: data.total, icon: Users },
-    { label: "Students", value: data.students, icon: GraduationCap },
-    { label: "Teachers", value: data.teachers, icon: Presentation },
-  ];
 
   return (
-    <section className="bg-aurora px-4 py-12 sm:px-6 sm:py-16">
-      <div className="mx-auto max-w-6xl">
-        <h1 className="text-3xl font-bold sm:text-4xl">Admin Portal</h1>
-        <p className="mt-3 text-muted-foreground">Live figures from registered accounts.</p>
-
-        <div className="mt-8 grid gap-4 sm:grid-cols-3">
-          {cards.map((c) => (
-            <div
-              key={c.label}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-3xl border border-border bg-gradient-panel p-6 shadow-card"
-            >
-              <div className="min-w-0">
-                <p className="text-sm text-muted-foreground">{c.label}</p>
-                <p className="mt-1 text-3xl font-bold">{c.value}</p>
-              </div>
-              <c.icon className="size-8 shrink-0 text-lilac" aria-hidden />
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-8 rounded-3xl border border-border bg-gradient-panel p-4 shadow-card sm:p-6">
-          <h2 className="text-xl font-semibold">Users</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {data.total > data.users.length
-              ? `Showing the newest ${ADMIN_USERS_PAGE_SIZE} of ${data.total} accounts.`
-              : "Newest accounts first."}
-          </p>
-          {data.users.length === 0 ? (
-            <p className="mt-6 text-muted-foreground">No accounts yet.</p>
-          ) : (
-            <div className="mt-4 overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Grade / School</TableHead>
-                    <TableHead>Joined</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.users.map((u) => (
-                    <TableRow key={u.id}>
-                      <TableCell className="font-medium">{u.full_name || "—"}</TableCell>
-                      <TableCell>{u.email ?? "—"}</TableCell>
-                      <TableCell>
-                        {u.account_type === "teacher"
-                          ? "Teacher"
-                          : u.account_type === "student"
-                            ? "Student"
-                            : "Not set"}
-                      </TableCell>
-                      <TableCell>
-                        {u.grade != null ? `Grade ${u.grade}` : (u.school ?? "—")}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {format(new Date(u.created_at), "d MMM yyyy")}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </div>
+    <>
+      <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-8">
+        <nav
+          aria-label="Admin sections"
+          className="inline-grid grid-flow-col gap-1 rounded-full border border-border bg-panel/60 p-1"
+        >
+          <Link to="/admin" activeOptions={{ exact: true }} className={tab}>
+            Overview
+          </Link>
+          <Link to="/admin/users" className={tab}>
+            Users
+          </Link>
+          <Link to="/admin/classes" className={tab}>
+            Classes
+          </Link>
+        </nav>
       </div>
-    </section>
+      <Outlet />
+    </>
   );
 }

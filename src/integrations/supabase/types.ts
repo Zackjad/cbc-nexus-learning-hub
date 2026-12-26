@@ -14,6 +14,31 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_audit_log: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          id: string
+          target_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          id?: string
+          target_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          id?: string
+          target_id?: string | null
+        }
+        Relationships: []
+      }
       assignments: {
         Row: {
           class_id: string
@@ -285,6 +310,57 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_activity: {
+        Args: { _limit: number }
+        Returns: {
+          action: string
+          actor_name: string
+          created_at: string
+          id: string
+          target_email: string
+          target_name: string
+        }[]
+      }
+      admin_list_classes: {
+        Args: { _limit: number; _offset: number; _search: string }
+        Returns: {
+          assignment_count: number
+          created_at: string
+          grade: number
+          id: string
+          lesson_count: number
+          name: string
+          student_count: number
+          subject: string
+          teacher_email: string
+          teacher_name: string
+          total: number
+        }[]
+      }
+      admin_list_users: {
+        Args: {
+          _limit: number
+          _offset: number
+          _search: string
+          _type: string
+        }
+        Returns: {
+          account_type: Database["public"]["Enums"]["account_type"]
+          created_at: string
+          email: string
+          full_name: string
+          grade: number
+          id: string
+          roles: Database["public"]["Enums"]["app_role"][]
+          school: string
+          total: number
+        }[]
+      }
+      admin_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_set_admin: {
+        Args: { _make_admin: boolean; _user_id: string }
+        Returns: undefined
+      }
       assignment_submissions: {
         Args: { _assignment_id: string }
         Returns: {
