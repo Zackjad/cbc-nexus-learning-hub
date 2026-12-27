@@ -5,6 +5,7 @@ import { BookOpen, ClipboardList, Copy, Plus, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { UserAvatar } from "@/components/app/UserAvatar";
 import { AppError, AppPage, AssignmentList, EmptyState, Panel } from "@/components/app/parts";
 import { authInputClass, Field, FormError } from "@/components/site/AuthCard";
 import {
@@ -226,8 +227,9 @@ function Roster({ classId }: { classId: string }) {
       {data.map((s) => (
         <li
           key={s.student_id}
-          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-border bg-background/50 px-4 py-3"
+          className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-border bg-background/50 px-4 py-3"
         >
+          <UserAvatar name={s.full_name} path={s.avatar_path} />
           <span className="min-w-0">
             <span className="block truncate font-medium">{s.full_name || "Not named"}</span>
             <span className="block text-sm text-muted-foreground">

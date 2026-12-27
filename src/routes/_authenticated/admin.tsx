@@ -52,6 +52,9 @@ function Layout() {
           <Link to="/admin/classes" className={tab}>
             Classes
           </Link>
+          <Link to="/admin/content" className={tab}>
+            Site content
+          </Link>
         </nav>
       </div>
       <Outlet />

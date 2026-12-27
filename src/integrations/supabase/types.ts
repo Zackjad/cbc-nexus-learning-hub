@@ -203,6 +203,8 @@ export type Database = {
       profiles: {
         Row: {
           account_type: Database["public"]["Enums"]["account_type"] | null
+          avatar_path: string | null
+          bio: string | null
           created_at: string
           email: string | null
           full_name: string
@@ -214,6 +216,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           account_type?: Database["public"]["Enums"]["account_type"] | null
+          avatar_path?: string | null
+          bio?: string | null
           created_at?: string
           email?: string | null
           full_name?: string
@@ -224,6 +228,8 @@ export type Database = {
         }
         Update: {
           account_type?: Database["public"]["Enums"]["account_type"] | null
+          avatar_path?: string | null
+          bio?: string | null
           created_at?: string
           email?: string | null
           full_name?: string
@@ -231,6 +237,28 @@ export type Database = {
           id?: string
           school?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      site_settings: {
+        Row: {
+          about_intro: string
+          about_vision: string
+          developer_bio: string
+          id: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          about_intro: string
+          about_vision: string
+          developer_bio: string
+          id?: boolean
+        }
+        Update: {
+          about_intro?: string
+          about_vision?: string
+          developer_bio?: string
+          id?: boolean
         }
         Relationships: []
       }
@@ -282,6 +310,31 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      support_links: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          label: string
+          value: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          label: string
+          value: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          label?: string
+          value?: string
+        }
+        Relationships: []
       }
       user_roles: {
         Row: {
@@ -374,9 +427,11 @@ export type Database = {
           submitted_at: string
         }[]
       }
+      can_view_avatar: { Args: { _owner: string }; Returns: boolean }
       class_roster: {
         Args: { _class_id: string }
         Returns: {
+          avatar_path: string
           full_name: string
           grade: number
           joined_at: string

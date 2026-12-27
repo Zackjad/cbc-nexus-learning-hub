@@ -40,7 +40,13 @@ export type SubmissionRow = {
   feedback: string | null;
   graded_at: string | null;
 };
-export type RosterRow = { student_id: string; full_name: string; grade: number | null; joined_at: string };
+export type RosterRow = {
+  student_id: string;
+  full_name: string;
+  grade: number | null;
+  joined_at: string;
+  avatar_path: string | null;
+};
 
 const LIST_LIMIT = 200;
 

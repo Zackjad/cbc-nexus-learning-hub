@@ -102,7 +102,7 @@ export const paymentMethods = ["M-Pesa", "Visa", "Mastercard", "Airtel Money", "
 export const faqs: { q: string; a: string }[] = [
   {
     q: "How do I create an account?",
-    a: "Students and teachers will register with the Create Account button. Registration is not open yet; it opens when the platform launches.",
+    a: "Choose Create Account, pick Student or Teacher, fill in your details, then open the link we email you to confirm your address.",
   },
   {
     q: "Is NEXUS AI free?",
@@ -110,7 +110,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "How do I access learning materials?",
-    a: "Once you are signed in, materials are found in My Courses and the Digital Library, filtered to your grade and learning areas.",
+    a: "Once you are signed in, join a class with the code from your teacher. Lessons and assignments for that class appear under My Classes.",
   },
   {
     q: "How do I make payments?",
@@ -118,6 +118,6 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "How do I contact support?",
-    a: "Official support contact details will be published on the Contact page before launch.",
+    a: "Use the support contacts listed on the Contact and Support page.",
   },
 ];

@@ -41,6 +41,7 @@ export const profileSchema = z.object({
   fullName: z.string().trim().min(2, "Enter your full name").max(100),
   grade: grade.optional(),
   school: z.string().trim().max(120).optional(),
+  bio: z.string().trim().max(300, "Keep your bio under 300 characters").optional(),
 });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

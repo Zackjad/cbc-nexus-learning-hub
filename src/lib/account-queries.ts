@@ -9,7 +9,7 @@ export const profileQuery = (userId: string) =>
     queryFn: async () => {
       const { data, error } = await supabase
         .from("profiles")
-        .select("full_name, email, account_type, grade, school")
+        .select("full_name, email, account_type, grade, school, bio, avatar_path")
         .eq("id", userId)
         .maybeSingle();
       if (error) throw error;

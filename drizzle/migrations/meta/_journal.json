@@ -29,6 +29,13 @@
       "when": 1798319987269,
       "tag": "0003_admin_dashboard",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798363541263,
+      "tag": "0004_profile_extras_site_content",
+      "breakpoints": true
     }
   ]
 }

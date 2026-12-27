@@ -28,8 +28,20 @@ function AuthenticatedLayout() {
   const { data: profile } = useSuspenseQuery(profileQuery(userId));
   const { data: isAdmin } = useSuspenseQuery(isAdminQuery(userId));
 
+  const type =
+    profile?.account_type === "teacher" ? "Teacher" : profile?.account_type === "student" ? "Student" : "";
+  const detail =
+    [isAdmin ? "Administrator" : type, profile?.grade != null ? `Grade ${profile.grade}` : ""]
+      .filter(Boolean)
+      .join(" · ") || "CBC NEXUS";
+
   return (
-    <AppShell name={profile?.full_name ?? ""} isAdmin={isAdmin}>
+    <AppShell
+      name={profile?.full_name ?? ""}
+      detail={detail}
+      avatarPath={profile?.avatar_path ?? null}
+      isAdmin={isAdmin}
+    >
       <Outlet />
     </AppShell>
   );
