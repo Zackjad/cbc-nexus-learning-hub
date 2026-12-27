@@ -1,6 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import { Logo } from "@/components/site/Logo";
+import { SupportLinksRow } from "@/components/site/SocialLinks";
+import { developerProfileQuery, INITIAL_DEVELOPER_PROFILE } from "@/lib/platform-queries";
 
 const cols = [
   {
@@ -28,6 +31,8 @@ const cols = [
 ] as const;
 
 export function SiteFooter() {
+  const { data: profile = INITIAL_DEVELOPER_PROFILE } = useQuery(developerProfileQuery());
+
   return (
     <footer className="border-t border-border bg-panel/40">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_repeat(3,1fr)]">
@@ -37,6 +42,7 @@ export function SiteFooter() {
             Learn. Connect. Discover. A digital learning ecosystem for Kenyan learners in Grades 6
             to 12, aligned with the CBC curriculum.
           </p>
+          <SupportLinksRow profile={profile} compact className="mt-4" />
         </div>
         {cols.map((c) => (
           <nav key={c.title} aria-label={c.title}>
@@ -55,7 +61,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-border">
         <p className="mx-auto max-w-7xl px-4 py-5 text-sm text-muted-foreground sm:px-6">
-          © {new Date().getFullYear()} CBC NEXUS. Developed by Daemyn Zaccur.
+          © {new Date().getFullYear()} CBC NEXUS. Developed by {profile.name || "Daemyn Zaccur"}.
         </p>
       </div>
     </footer>

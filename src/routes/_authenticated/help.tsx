@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { AppPage, EmptyState, Panel } from "@/components/app/parts";
 import { Faq } from "@/components/site/Faq";
+import { SupportLinksRow } from "@/components/site/SocialLinks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,7 +22,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { isSupabaseConfigured } from "@/integrations/supabase/client";
 import { appHead } from "@/lib/app-head";
 import {
+  developerProfileQuery,
   dynamicDb,
+  INITIAL_DEVELOPER_PROFILE,
   supportTicketsQuery,
   type SupportTicket,
 } from "@/lib/platform-queries";
@@ -48,6 +51,12 @@ function HelpPage() {
   const queryClient = useQueryClient();
 
   const { data: tickets = [] } = useQuery(supportTicketsQuery());
+  const { data: contactProfile = INITIAL_DEVELOPER_PROFILE } = useQuery(developerProfileQuery());
+  const hasContactLinks = Boolean(
+    contactProfile.contact_email?.trim() ||
+      contactProfile.contact_phone?.trim() ||
+      (Array.isArray(contactProfile.social_links) && contactProfile.social_links.length > 0),
+  );
   const myTickets = tickets.filter((t) => !userId || t.user_id === userId);
 
   const [category, setCategory] = useState<SupportTicket["category"]>("learning");
@@ -124,6 +133,15 @@ function HelpPage() {
           </p>
         </div>
       </div>
+
+      {hasContactLinks ? (
+        <Panel
+          title="Direct Contact & Social Support"
+          intro="Reach CBC NEXUS directly through our official channels."
+        >
+          <SupportLinksRow profile={contactProfile} />
+        </Panel>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel title="Submit a Support Ticket" intro="Our administrators respond directly in this tracker.">

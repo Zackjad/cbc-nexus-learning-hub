@@ -5,6 +5,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { AppPage, Panel } from "@/components/app/parts";
+import {
+  normalizeSafeContactUrl,
+  SUPPORT_LINK_PRESETS,
+  SupportLinksRow,
+} from "@/components/site/SocialLinks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,8 +25,8 @@ import {
 export const Route = createFileRoute("/_authenticated/admin/content")({
   head: () =>
     appHead(
-      "Site & Developer Content",
-      "Manage the About Developer profile, mission, vision, contact details, and social links.",
+      "About & Support Content",
+      "Manage the About section, developer profile, contact email, Instagram, and support links.",
     ),
   component: AdminContentPage,
 });
@@ -44,6 +49,7 @@ function AdminContentPage() {
   const [socialLinks, setSocialLinks] = useState<{ label: string; url: string }[]>(
     Array.isArray(profile.social_links) ? profile.social_links : [],
   );
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     setName(profile.name);
@@ -60,64 +66,167 @@ function AdminContentPage() {
   }, [profile]);
 
   const save = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (validated: {
+      cleanEmail: string | null;
+      cleanPhone: string | null;
+      cleanAvatar: string | null;
+      cleanLinks: { label: string; url: string }[];
+    }) => {
       if (!configured) {
-        throw new Error("Connect Supabase to save changes to developer_profile.");
+        throw new Error("Connect Supabase to save changes to the About section and support links.");
       }
-      const cleanLinks = socialLinks
-        .map((l) => ({ label: l.label.trim(), url: l.url.trim() }))
-        .filter((l) => l.label && l.url);
 
       const { error } = await dynamicDb()
         .from("developer_profile")
         .update({
           name: name.trim(),
           role_title: roleTitle.trim(),
-          avatar_url: avatarUrl.trim() || null,
+          avatar_url: validated.cleanAvatar,
           intro: intro.trim(),
           bio: bio.trim(),
           description: description.trim(),
           mission: mission.trim(),
           vision: vision.trim(),
-          contact_email: contactEmail.trim() || null,
-          contact_phone: contactPhone.trim() || null,
-          social_links: cleanLinks,
+          contact_email: validated.cleanEmail,
+          contact_phone: validated.cleanPhone,
+          social_links: validated.cleanLinks,
           updated_at: new Date().toISOString(),
         })
         .eq("id", true);
 
-      if (error) throw new Error(error.message ?? "Could not update developer profile.");
+      if (error) throw new Error(error.message ?? "Could not update About & support content.");
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["developer-profile"] });
-      toast.success("About Developer profile updated");
+      toast.success("About section and support links updated");
     },
     onError: (err: Error) => toast.error(err.message),
   });
 
+  function addPresetLink(label: string) {
+    setFormError(null);
+    setSocialLinks((prev) => [...prev, { label, url: "" }]);
+  }
+
   function onSubmit(event: FormEvent) {
     event.preventDefault();
+    setFormError(null);
+
     if (!name.trim()) {
-      toast.error("Developer name is required.");
+      setFormError("Developer / founder name is required.");
       return;
     }
-    save.mutate();
+
+    const cleanEmail = contactEmail.trim() || null;
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setFormError("Enter a valid public contact email address.");
+      return;
+    }
+
+    const cleanPhone = contactPhone.trim() || null;
+    if (cleanPhone && !/^[+0-9()\s-]{5,25}$/.test(cleanPhone)) {
+      setFormError("Enter a valid public contact phone number.");
+      return;
+    }
+
+    let cleanAvatar: string | null = null;
+    if (avatarUrl.trim()) {
+      const checkedAvatar = normalizeSafeContactUrl("Avatar", avatarUrl);
+      if (!checkedAvatar.ok || !checkedAvatar.url.startsWith("http")) {
+        setFormError("Avatar URL must be a valid https:// or http:// image link.");
+        return;
+      }
+      cleanAvatar = checkedAvatar.url;
+    }
+
+    const cleanLinks: { label: string; url: string }[] = [];
+    for (const row of socialLinks) {
+      const label = row.label.trim();
+      const rawUrl = row.url.trim();
+      if (!label && !rawUrl) continue;
+      if (!label) {
+        setFormError("Each support/social link needs a label (for example, Instagram or Email).");
+        return;
+      }
+      const checked = normalizeSafeContactUrl(label, rawUrl);
+      if (!checked.ok) {
+        setFormError(checked.error);
+        return;
+      }
+      cleanLinks.push({ label, url: checked.url });
+    }
+
+    save.mutate({ cleanEmail, cleanPhone, cleanAvatar, cleanLinks });
   }
+
+  const previewLinks = socialLinks
+    .map((row) => {
+      const label = row.label.trim();
+      if (!label || !row.url.trim()) return null;
+      const checked = normalizeSafeContactUrl(label, row.url);
+      return checked.ok ? { label, url: checked.url } : null;
+    })
+    .filter((item): item is { label: string; url: string } => item !== null);
 
   return (
     <AppPage
-      title="Site & Developer Content"
-      intro="Changes saved here appear dynamically on the public About page without redeploying."
+      title="About & Support Content"
+      intro="Edit the public About section, mission, vision, founder bio, and contact/support links (Instagram, Email, WhatsApp, etc.). Updates appear on About, Contact, Help Centre, and the site footer."
       action={
-        <Button asChild variant="outline" size="sm">
-          <Link to="/about">
-            View Public About Page <ExternalLink className="ml-1.5 size-4" />
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link to="/about">
+              About Page <ExternalLink className="ml-1.5 size-4" />
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/contact">
+              Contact Page <ExternalLink className="ml-1.5 size-4" />
+            </Link>
+          </Button>
+        </div>
       }
     >
       <form onSubmit={onSubmit} className="grid gap-6">
-        <Panel title="About Developer Profile" intro="Initial founder profile defaults to Daemyn Zaccur.">
+        <Panel
+          title="About Section"
+          intro="Customize the main CBC NEXUS description, vision, and mission displayed on the public About page."
+        >
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-2 md:col-span-2">
+              <Label htmlFor="dev-desc">Platform Description</Label>
+              <Textarea
+                id="dev-desc"
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="bg-background/60"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="dev-vision">Our Vision</Label>
+              <Textarea
+                id="dev-vision"
+                rows={3}
+                value={vision}
+                onChange={(e) => setVision(e.target.value)}
+                className="bg-background/60"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="dev-mission">Our Mission</Label>
+              <Textarea
+                id="dev-mission"
+                rows={3}
+                value={mission}
+                onChange={(e) => setMission(e.target.value)}
+                className="bg-background/60"
+              />
+            </div>
+          </div>
+        </Panel>
+
+        <Panel title="Developer / Founder Profile" intro="Displayed inside the About section card.">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor="dev-name">Full Name</Label>
@@ -167,122 +276,161 @@ function AdminContentPage() {
                 className="bg-background/60"
               />
             </div>
-            <div className="grid gap-2 md:col-span-2">
-              <Label htmlFor="dev-desc">Platform Description</Label>
-              <Textarea
-                id="dev-desc"
-                rows={3}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="bg-background/60"
-              />
-            </div>
+          </div>
+        </Panel>
+
+        <Panel
+          title="Contact & Support Links"
+          intro="Add email, phone, Instagram, WhatsApp, and other links shown on About, Contact, Help Centre, and Footer."
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => addPresetLink("")}
+            >
+              <Plus className="mr-1.5 size-4" /> Custom Link
+            </Button>
+          }
+        >
+          <div className="grid gap-4 md:grid-cols-2">
             <div className="grid gap-2">
-              <Label htmlFor="dev-mission">Mission</Label>
-              <Textarea
-                id="dev-mission"
-                rows={3}
-                value={mission}
-                onChange={(e) => setMission(e.target.value)}
-                className="bg-background/60"
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="dev-vision">Vision</Label>
-              <Textarea
-                id="dev-vision"
-                rows={3}
-                value={vision}
-                onChange={(e) => setVision(e.target.value)}
-                className="bg-background/60"
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="dev-email">Public Contact Email (optional)</Label>
+              <Label htmlFor="dev-email">Contact / Support Email</Label>
               <Input
                 id="dev-email"
                 type="email"
+                placeholder="support@cbcnexus.org"
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
                 className="bg-background/60"
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="dev-phone">Public Contact Phone (optional)</Label>
+              <Label htmlFor="dev-phone">Contact / Support Phone (optional)</Label>
               <Input
                 id="dev-phone"
+                placeholder="+254 7XX XXX XXX"
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
                 className="bg-background/60"
               />
             </div>
           </div>
+
+          <div className="mt-5 grid gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              Quick-add support &amp; social channels:
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {SUPPORT_LINK_PRESETS.map((preset) => (
+                <Button
+                  key={preset.label}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-lg text-xs"
+                  onClick={() => addPresetLink(preset.label)}
+                >
+                  <preset.icon className="mr-1.5 size-3.5" aria-hidden />+ {preset.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-4">
+            {socialLinks.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No extra social or support links added yet. Click <strong>+ Instagram</strong> or{" "}
+                <strong>+ Email</strong> above to add one.
+              </p>
+            ) : (
+              <div className="grid gap-3">
+                {socialLinks.map((link, idx) => {
+                  const preset = SUPPORT_LINK_PRESETS.find(
+                    (p) => p.label.toLowerCase() === link.label.trim().toLowerCase(),
+                  );
+                  return (
+                    <div key={idx} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
+                      <Input
+                        placeholder="Label (e.g. Instagram, Email)"
+                        value={link.label}
+                        onChange={(e) =>
+                          setSocialLinks((prev) =>
+                            prev.map((row, i) =>
+                              i === idx ? { ...row, label: e.target.value } : row,
+                            ),
+                          )
+                        }
+                        className="bg-background/60"
+                      />
+                      <Input
+                        type="text"
+                        placeholder={preset?.placeholder ?? "https://… or mailto:…"}
+                        value={link.url}
+                        onChange={(e) =>
+                          setSocialLinks((prev) =>
+                            prev.map((row, i) =>
+                              i === idx ? { ...row, url: e.target.value } : row,
+                            ),
+                          )
+                        }
+                        className="bg-background/60"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Remove link"
+                        onClick={() => setSocialLinks((prev) => prev.filter((_, i) => i !== idx))}
+                      >
+                        <Trash2 className="size-4 text-destructive" />
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </Panel>
 
         <Panel
-          title="Social & Support Links"
-          intro="Add external links displayed on the About page."
-          action={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setSocialLinks((prev) => [...prev, { label: "", url: "" }])}
-            >
-              <Plus className="mr-1.5 size-4" /> Add Link
-            </Button>
-          }
+          title="Live Preview"
+          intro="How your contact and support links will appear across About, Contact, and Help."
         >
-          {socialLinks.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No links added yet.</p>
-          ) : (
-            <div className="grid gap-3">
-              {socialLinks.map((link, idx) => (
-                <div key={idx} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
-                  <Input
-                    placeholder="Label (e.g. GitHub)"
-                    value={link.label}
-                    onChange={(e) =>
-                      setSocialLinks((prev) =>
-                        prev.map((row, i) => (i === idx ? { ...row, label: e.target.value } : row)),
-                      )
-                    }
-                    className="bg-background/60"
-                  />
-                  <Input
-                    type="url"
-                    placeholder="https://…"
-                    value={link.url}
-                    onChange={(e) =>
-                      setSocialLinks((prev) =>
-                        prev.map((row, i) => (i === idx ? { ...row, url: e.target.value } : row)),
-                      )
-                    }
-                    className="bg-background/60"
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Remove link"
-                    onClick={() => setSocialLinks((prev) => prev.filter((_, i) => i !== idx))}
-                  >
-                    <Trash2 className="size-4 text-destructive" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
+          <div className="grid gap-3 rounded-2xl border border-border bg-background/40 p-5">
+            <p className="text-sm text-muted-foreground">{description || "No description yet."}</p>
+            <SupportLinksRow
+              profile={{
+                contact_email: contactEmail.trim() || null,
+                contact_phone: contactPhone.trim() || null,
+                social_links: previewLinks,
+              }}
+            />
+            {!contactEmail.trim() && !contactPhone.trim() && previewLinks.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Add an email address, Instagram link, or other channel above to preview it here.
+              </p>
+            ) : null}
+          </div>
         </Panel>
 
-        <div className="flex items-center gap-3">
+        {formError ? (
+          <p
+            role="alert"
+            className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
+          >
+            {formError}
+          </p>
+        ) : null}
+
+        <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" variant="hero" disabled={save.isPending || !configured}>
             <Save className="mr-1.5 size-4" />
-            {save.isPending ? "Saving…" : "Save Content"}
+            {save.isPending ? "Saving…" : "Save About & Support Content"}
           </Button>
           {!configured ? (
             <span className="text-xs text-muted-foreground">
-              Connect Supabase to persist content edits.
+              Connect Supabase to persist content edits for all visitors.
             </span>
           ) : null}
         </div>

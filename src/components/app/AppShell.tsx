@@ -2,17 +2,20 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Activity,
+  Award,
   BadgeCheck,
   BarChart3,
   Bell,
   BookOpen,
   Brain,
+  CalendarDays,
   ClipboardCheck,
   ClipboardList,
   Compass,
   CreditCard,
   Crown,
   FileCheck2,
+  FileSpreadsheet,
   FileUp,
   HelpCircle,
   LayoutDashboard,
@@ -21,10 +24,14 @@ import {
   LogOut,
   Megaphone,
   Menu,
+  NotebookPen,
+  PenTool,
+  Scale,
   Search,
   Settings,
   ShieldCheck,
   Sliders,
+  UserCheck,
   UserRound,
   Users,
   Video,
@@ -64,10 +71,18 @@ type NavItem = {
 const STUDENT_NAV: NavItem[] = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { to: "/classes", label: "My Classes", icon: BookOpen },
-  { to: "/nexus-ai", label: "NEXUS AI", icon: Brain },
+  { to: "/classroom", label: "Digital Classroom", icon: PenTool },
+  { to: "/assignments", label: "Assignments", icon: ClipboardList },
+  { to: "/exams", label: "Exams & Quizzes", icon: FileSpreadsheet },
+  { to: "/timetable", label: "Timetable", icon: CalendarDays },
+  { to: "/attendance", label: "Attendance", icon: UserCheck },
+  { to: "/results", label: "Results & Reports", icon: Award },
+  { to: "/planner", label: "Study Planner", icon: NotebookPen },
+  { to: "/notifications", label: "Notifications", icon: Bell },
+  { to: "/analytics", label: "Analytics", icon: BarChart3 },
   { to: "/library", label: "Digital Library", icon: Library },
   { to: "/assessments", label: "Assessments", icon: ClipboardCheck },
-  { to: "/assignments", label: "Assignments", icon: ClipboardList },
+  { to: "/nexus-ai", label: "NEXUS AI", icon: Brain },
   { to: "/careers", label: "Career Guidance", icon: Compass },
   { to: "/offline", label: "Offline Mode", icon: WifiOff },
   { to: "/premium", label: "Premium (KSh 100)", icon: Crown },
@@ -76,9 +91,16 @@ const STUDENT_NAV: NavItem[] = [
 const TEACHER_NAV: NavItem[] = [
   { to: "/teacher", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { to: "/classes", label: "My Classes", icon: BookOpen },
-  { to: "/library", label: "Upload Resources", icon: FileUp },
+  { to: "/classroom", label: "Digital Classroom", icon: PenTool },
   { to: "/assignments", label: "Assignments", icon: ClipboardList },
+  { to: "/exams", label: "Exams & Question Bank", icon: FileSpreadsheet },
+  { to: "/timetable", label: "Timetable", icon: CalendarDays },
+  { to: "/attendance", label: "Attendance", icon: UserCheck },
+  { to: "/results", label: "Results & Reports", icon: Award },
+  { to: "/analytics", label: "Analytics", icon: BarChart3 },
+  { to: "/library", label: "Upload Resources", icon: FileUp },
   { to: "/assessments", label: "Assessments", icon: ClipboardCheck },
+  { to: "/notifications", label: "Notifications", icon: Bell },
   { to: "/nexus-ai", label: "NEXUS AI", icon: Brain },
   { to: "/verification", label: "Teacher Verification", icon: BadgeCheck },
 ];
@@ -89,13 +111,18 @@ const ADMIN_NAV: NavItem[] = [
   { to: "/admin/verifications", label: "Teacher Verification", icon: BadgeCheck },
   { to: "/admin/moderation", label: "Content Moderation", icon: FileCheck2 },
   { to: "/admin/curriculum", label: "Curriculum", icon: BookOpen },
+  { to: "/admin/grading", label: "Grading & Terms", icon: Scale },
   { to: "/admin/classes", label: "Classes", icon: Video },
+  { to: "/timetable", label: "Timetable", icon: CalendarDays },
+  { to: "/attendance", label: "Attendance", icon: UserCheck },
+  { to: "/results", label: "Results & Reports", icon: Award },
+  { to: "/analytics", label: "Analytics", icon: BarChart3 },
   { to: "/admin/billing", label: "Subscriptions & Billing", icon: CreditCard },
   { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
   { to: "/admin/tickets", label: "Support Tickets", icon: LifeBuoy },
   { to: "/admin/content", label: "About & Developer", icon: Sliders },
   { to: "/admin/logs", label: "Activity Logs", icon: Activity },
-  { to: "/admin/settings", label: "System Settings", icon: BarChart3 },
+  { to: "/admin/settings", label: "System Settings", icon: Settings },
 ];
 
 const itemClass =
@@ -234,6 +261,14 @@ function NotificationsMenu({ userId }: { userId: string }) {
             ))}
           </ul>
         )}
+        <div className="border-t border-border px-4 py-2.5 text-center">
+          <Link
+            to="/notifications"
+            className="text-xs font-medium text-cyan-accent hover:underline"
+          >
+            View all notifications & preferences
+          </Link>
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   );

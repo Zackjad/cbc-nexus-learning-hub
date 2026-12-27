@@ -40,31 +40,63 @@ function NotFoundComponent() {
   );
 }
 
+function isDynamicImportError(error: unknown): boolean {
+  const msg =
+    error instanceof Error
+      ? `${error.name} ${error.message}`
+      : typeof error === "string"
+        ? error
+        : "";
+  return /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk .* failed/i.test(
+    msg,
+  );
+}
+
+const CHUNK_RELOAD_KEY = "cbc_nexus_chunk_reload_at";
+
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
+  const isStaleModule = isDynamicImportError(error);
+
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+    if (!isStaleModule || typeof window === "undefined") return;
+    try {
+      const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || "0");
+      if (Date.now() - last > 15_000) {
+        sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+        window.location.reload();
+      }
+    } catch {
+      // sessionStorage unavailable; let the user click Try again.
+    }
+  }, [error, isStaleModule]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+          {isStaleModule ? "Updating page…" : "This page didn't load"}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+          {isStaleModule
+            ? "A newer version of this page is available. Reload to continue."
+            : "Something went wrong on our end. You can try refreshing or head back home."}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
+              if (isStaleModule && typeof window !== "undefined") {
+                window.location.reload();
+                return;
+              }
               router.invalidate();
               reset();
             }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Try again
+            {isStaleModule ? "Reload page" : "Try again"}
           </button>
           <a
             href="/"

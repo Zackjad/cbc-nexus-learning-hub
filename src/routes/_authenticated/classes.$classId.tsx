@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { format } from "date-fns";
-import { BookOpen, ClipboardList, Copy, Plus, Users } from "lucide-react";
+import { BookOpen, ClipboardList, Copy, PenTool, Plus, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -282,6 +282,14 @@ function Page() {
           </div>
         </Panel>
       ) : null}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button asChild variant="glass">
+          <Link to="/classroom">
+            <PenTool aria-hidden /> Open Whiteboard &amp; Q&amp;A
+          </Link>
+        </Button>
+      </div>
 
       <Tabs defaultValue="lessons">
         <TabsList className="h-auto rounded-full bg-panel p-1">

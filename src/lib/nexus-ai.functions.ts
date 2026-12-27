@@ -1,11 +1,66 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+export const NEXUS_MODELS = {
+  helium: "gemini-helium",
+  flashLite: "gemini-3.5-flash-lite",
+} as const;
+
+export type NexusModelId = (typeof NEXUS_MODELS)[keyof typeof NEXUS_MODELS];
+export type NexusModelChoice = "auto" | NexusModelId;
+
+export type NexusRoleId = "tutor" | "deep_reasoning" | "exam_coach" | "fast_helper" | "custom";
+
+export const NEXUS_ROLES: ReadonlyArray<{
+  id: NexusRoleId;
+  label: string;
+  description: string;
+  recommendedModel: NexusModelId;
+}> = [
+  {
+    id: "tutor",
+    label: "CBC Study Tutor",
+    description: "Clear Kenyan CBC explanations with everyday examples.",
+    recommendedModel: NEXUS_MODELS.helium,
+  },
+  {
+    id: "deep_reasoning",
+    label: "Deep Reasoning Coach",
+    description: "Step-by-step proofs, STEM logic, and thorough breakdowns.",
+    recommendedModel: NEXUS_MODELS.helium,
+  },
+  {
+    id: "exam_coach",
+    label: "Interactive Exam Coach",
+    description: "Socratic hints, practice questions, and CBC rubric feedback.",
+    recommendedModel: NEXUS_MODELS.helium,
+  },
+  {
+    id: "fast_helper",
+    label: "Quick Flash Helper",
+    description: "Fast definitions, flashcards, and concise revision checks.",
+    recommendedModel: NEXUS_MODELS.flashLite,
+  },
+  {
+    id: "custom",
+    label: "Custom Role",
+    description: "Set your own system instruction for the chatbot.",
+    recommendedModel: NEXUS_MODELS.helium,
+  },
+];
+
 const aiRequestSchema = z.object({
   message: z.string().trim().min(1, "Enter a question first.").max(4000),
   grade: z.number().int().min(6).max(12).default(10),
   subject: z.string().trim().min(1).max(80).default("General CBC"),
   mode: z.enum(["chat", "summarize", "practice_quiz", "solve_equation"]).default("chat"),
+  role: z
+    .enum(["tutor", "deep_reasoning", "exam_coach", "fast_helper", "custom"])
+    .default("tutor"),
+  customSystemInstruction: z.string().trim().max(1200).optional(),
+  modelChoice: z
+    .enum(["auto", "gemini-helium", "gemini-3.5-flash-lite"])
+    .default("auto"),
   history: z
     .array(
       z.object({
@@ -13,18 +68,29 @@ const aiRequestSchema = z.object({
         content: z.string().max(4000),
       }),
     )
-    .max(12)
+    .max(24)
     .default([]),
 });
 
 export type NexusAiRequest = z.infer<typeof aiRequestSchema>;
 
 export type NexusAiResponse =
-  | { ok: true; reply: string; model: string }
+  | { ok: true; reply: string; model: NexusModelId; thinkingLevel?: "high" | "minimal" }
   | { ok: false; error: string; code: "NOT_CONFIGURED" | "INVALID_INPUT" | "API_ERROR" };
 
+const ROLE_INSTRUCTIONS: Record<Exclude<NexusRoleId, "custom">, string> = {
+  tutor:
+    "Act as a patient, encouraging Kenyan CBC tutor. Use relatable Kenyan everyday examples, check understanding gently, and structure answers clearly.",
+  deep_reasoning:
+    "Act as a deep-reasoning STEM and academic mentor. Break complex problems into logical first-principles steps, verify intermediate assumptions, highlight common pitfalls, and summarize the final insight.",
+  exam_coach:
+    "Act as an interactive CBC exam coach using the Socratic method. Provide structured hints, mark student answers constructively using CBC achievement levels (EE, ME, AE, BE) when appropriate, and suggest one follow-up challenge.",
+  fast_helper:
+    "Act as a rapid revision helper. Keep answers crisp, direct, easy to scan, and focused on key facts, definitions, formulas, and quick recall cues.",
+};
+
 const MODE_INSTRUCTIONS: Record<NexusAiRequest["mode"], string> = {
-  chat: "Explain concepts clearly with Kenyan everyday examples, step-by-step reasoning, and an encouraging tone appropriate for the learner's grade.",
+  chat: "Respond naturally as part of the ongoing multi-turn conversation, referencing prior context when relevant.",
   summarize:
     "Provide a concise, well-structured revision summary using short headings and bullet points covering key CBC learning outcomes, formulas, and terms.",
   practice_quiz:
@@ -33,13 +99,35 @@ const MODE_INSTRUCTIONS: Record<NexusAiRequest["mode"], string> = {
     "Solve the equation or STEM problem step by step, stating the formula used, explaining every algebraic transformation, checking units, and giving the final answer clearly.",
 };
 
+function resolveModelAndThinking(data: NexusAiRequest): {
+  model: NexusModelId;
+  thinkingLevel?: "high" | "minimal";
+} {
+  if (data.modelChoice === NEXUS_MODELS.flashLite) {
+    return { model: NEXUS_MODELS.flashLite, thinkingLevel: "minimal" };
+  }
+  if (data.modelChoice === NEXUS_MODELS.helium) {
+    if (data.role === "deep_reasoning" || data.mode === "solve_equation") {
+      return { model: NEXUS_MODELS.helium, thinkingLevel: "high" };
+    }
+    return { model: NEXUS_MODELS.helium };
+  }
+  // Auto routing across supported free-tier models
+  if (data.role === "fast_helper" || data.mode === "summarize") {
+    return { model: NEXUS_MODELS.flashLite, thinkingLevel: "minimal" };
+  }
+  if (data.role === "deep_reasoning" || data.mode === "solve_equation") {
+    return { model: NEXUS_MODELS.helium, thinkingLevel: "high" };
+  }
+  return { model: NEXUS_MODELS.helium };
+}
+
 function extractUpstreamError(err: unknown): { status?: number; detail: string } {
   const e = err as {
     message?: unknown;
     body?: unknown;
     statusCode?: unknown;
     status?: unknown;
-    errorDetails?: unknown;
   } | null;
 
   const status =
@@ -78,10 +166,10 @@ function buildInputText(data: NexusAiRequest): string {
     .join("\n\n");
 
   return [
-    "Conversation so far:",
+    "Conversation history:",
     transcript,
     "",
-    `Student's new question: ${data.message}`,
+    `Student's latest message: ${data.message}`,
   ].join("\n");
 }
 
@@ -115,10 +203,11 @@ function readInteractionReply(interaction: {
 /** Reports whether Gemini is configured on the server without ever exposing the API key. */
 export const getNexusAiStatus = createServerFn({ method: "GET" }).handler(async () => ({
   configured: Boolean(process.env["GEMINI_API_KEY"]?.trim()),
-  model: "gemini-helium",
+  model: NEXUS_MODELS.helium,
+  availableModels: [NEXUS_MODELS.helium, NEXUS_MODELS.flashLite],
 }));
 
-/** Server-side NEXUS AI Study Assistant powered by Gemini (Interactions API). */
+/** Server-side multi-turn NEXUS AI chatbot powered by Gemini (Interactions API). */
 export const askNexusAi = createServerFn({ method: "POST" })
   .inputValidator((raw: unknown) => aiRequestSchema.parse(raw))
   .handler(async ({ data }): Promise<NexusAiResponse> => {
@@ -138,9 +227,16 @@ export const askNexusAi = createServerFn({ method: "POST" })
       httpOptions: { headers: { "User-Agent": "aistudio-build" } },
     });
 
+    const { model, thinkingLevel } = resolveModelAndThinking(data);
+    const rolePrompt =
+      data.role === "custom" && data.customSystemInstruction?.trim()
+        ? `User-defined role instructions: ${data.customSystemInstruction.trim()}`
+        : ROLE_INSTRUCTIONS[data.role === "custom" ? "tutor" : data.role];
+
     const systemInstruction = [
-      "You are NEXUS AI, a helpful Kenyan Competency-Based Curriculum (CBC) study assistant inside CBC NEXUS.",
-      `Tailor your explanation precisely for a Grade ${data.grade} learner studying ${data.subject}.`,
+      "You are NEXUS AI, a Kenyan Competency-Based Curriculum (CBC) learning assistant inside CBC NEXUS.",
+      `Tailor your response for a Grade ${data.grade} learner studying ${data.subject}.`,
+      rolePrompt,
       MODE_INSTRUCTIONS[data.mode],
       "Never invent facts or curriculum codes you are uncertain about. Keep formatting clean and readable without raw HTML.",
     ].join(" ");
@@ -151,9 +247,10 @@ export const askNexusAi = createServerFn({ method: "POST" })
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         const interaction = await ai.interactions.create({
-          model: "gemini-helium",
+          model,
           input,
           system_instruction: systemInstruction,
+          ...(thinkingLevel ? { generation_config: { thinking_level: thinkingLevel } } : {}),
           store: false,
         });
 
@@ -171,7 +268,9 @@ export const askNexusAi = createServerFn({ method: "POST" })
           };
         }
 
-        return { ok: true, reply, model: "gemini-helium" };
+        return thinkingLevel
+          ? { ok: true, reply, model, thinkingLevel }
+          : { ok: true, reply, model };
       } catch (err) {
         lastErr = err;
         const { status, detail } = extractUpstreamError(err);
@@ -215,12 +314,11 @@ export const askNexusAi = createServerFn({ method: "POST" })
       return {
         ok: false,
         code: "API_ERROR",
-        error: "The configured Gemini model could not be reached right now.",
+        error: `The Gemini model "${model}" could not be reached right now.`,
       };
     }
 
     if (status === 400 || upper.includes("INVALID_ARGUMENT")) {
-      // Extract safe human-readable reason from Gemini JSON body (object or single-element array)
       let reason = "";
       try {
         const rawBody = (lastErr as { body?: unknown } | null)?.body;

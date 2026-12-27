@@ -6,6 +6,8 @@ import {
   BookOpen,
   ClipboardCheck,
   FileText,
+  Image as ImageIcon,
+  Link2,
   PenLine,
   Upload,
   Users,
@@ -38,6 +40,11 @@ import { appHead } from "@/lib/app-head";
 import { GRADES } from "@/lib/auth-schemas";
 import { dashboardSummaryQuery, myAssignmentsQuery, myClassesQuery } from "@/lib/learning-queries";
 import { CBC_SUBJECTS, dynamicDb } from "@/lib/platform-queries";
+import {
+  normalizeSafeResourceUrl,
+  uploadResourceFile,
+  validateResourceFile,
+} from "@/lib/resource-upload";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/teacher")({
@@ -56,12 +63,13 @@ function TeacherDashboard() {
   const { data: classes = [] } = useQuery({ ...myClassesQuery(), enabled: configured });
   const { data: assignments = [] } = useQuery({ ...myAssignmentsQuery(), enabled: configured });
 
-  const [uploadMode, setUploadMode] = useState<"resource" | "video">("resource");
+  const [uploadMode, setUploadMode] = useState<"pdf" | "image" | "link" | "video">("pdf");
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState<string>("Mathematics");
   const [grade, setGrade] = useState<string>("10");
   const [strand, setStrand] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [linkUrl, setLinkUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [chartFilter, setChartFilter] = useState<string>("All");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -94,36 +102,73 @@ function TeacherDashboard() {
       toast.error("Please enter a resource title.");
       return;
     }
-    if (file && file.size > 100 * 1024 * 1024) {
-      toast.error("File size exceeds 100 MB limit.");
+
+    let externalUrl: string | null = null;
+    if (uploadMode === "link") {
+      const checked = normalizeSafeResourceUrl(linkUrl);
+      if (!checked.ok) {
+        toast.error(checked.error);
+        return;
+      }
+      externalUrl = checked.url;
+    } else if (file) {
+      const check = validateResourceFile(file, uploadMode);
+      if (!check.ok) {
+        toast.error(check.error);
+        return;
+      }
+    } else {
+      toast.error(`Please select a ${uploadMode === "image" ? "image" : uploadMode === "video" ? "video" : "PDF or document"} file.`);
       return;
     }
+
     if (!configured) {
-      toast.info("Connect Supabase to upload learning resources and store them in backend storage.");
+      toast.info("Connect Supabase to upload PDFs, images, links, and videos to backend storage.");
       return;
     }
+
     setBusy(true);
     try {
+      let filePath: string | null = null;
+      let fileName: string | null = null;
+      let fileSizeBytes: number | null = null;
+      let mimeType: string | null = null;
+
+      if (file) {
+        const uploaded = await uploadResourceFile(userId, file);
+        filePath = uploaded.filePath;
+        fileName = uploaded.fileName;
+        fileSizeBytes = uploaded.fileSizeBytes;
+        mimeType = uploaded.mimeType;
+      }
+
       const { error } = await dynamicDb().from("learning_resources").insert({
         uploader_id: userId,
         title: title.trim(),
-        resource_type: uploadMode === "video" ? "video" : "pdf",
+        resource_type: uploadMode,
         grade: Number(grade),
         subject,
         strand: strand.trim() || null,
-        file_name: file?.name ?? null,
-        file_size_bytes: file?.size ?? null,
+        file_path: filePath,
+        file_name: fileName,
+        file_size_bytes: fileSizeBytes,
+        mime_type: mimeType,
+        external_url: externalUrl,
         status: "pending",
       });
       if (error) {
-        toast.error("Could not submit resource. Ensure the upgrade migration SQL is applied.");
+        toast.error("Could not submit resource. Ensure the latest SQL migration in /docs/ is applied.");
         return;
       }
       setTitle("");
       setStrand("");
       setFile(null);
+      setLinkUrl("");
+      if (fileInputRef.current) fileInputRef.current.value = "";
       await queryClient.invalidateQueries({ queryKey: ["learning-resources"] });
       toast.success("Resource submitted for admin approval.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed.");
     } finally {
       setBusy(false);
     }
@@ -207,54 +252,106 @@ function TeacherDashboard() {
           </Panel>
 
           <Panel title="Resource Upload & Video Management">
-            <div className="mb-4 flex gap-1.5 rounded-xl bg-background/60 p-1">
-              <button
-                type="button"
-                onClick={() => setUploadMode("resource")}
-                className={cn(
-                  "flex-1 rounded-lg py-1.5 text-xs font-semibold transition-colors",
-                  uploadMode === "resource"
-                    ? "bg-gradient-brand text-white"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                Upload Resource
-              </button>
-              <button
-                type="button"
-                onClick={() => setUploadMode("video")}
-                className={cn(
-                  "flex-1 rounded-lg py-1.5 text-xs font-semibold transition-colors",
-                  uploadMode === "video"
-                    ? "bg-gradient-brand text-white"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                Video Lesson
-              </button>
+            <div className="mb-4 grid grid-cols-4 gap-1 rounded-xl bg-background/60 p-1">
+              {(
+                [
+                  { id: "pdf", label: "PDF" },
+                  { id: "image", label: "Image" },
+                  { id: "link", label: "Link" },
+                  { id: "video", label: "Video" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setUploadMode(tab.id);
+                    setFile(null);
+                    if (fileInputRef.current) fileInputRef.current.value = "";
+                  }}
+                  className={cn(
+                    "rounded-lg py-1.5 text-xs font-semibold transition-colors",
+                    uploadMode === tab.id
+                      ? "bg-gradient-brand text-white"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
             <form onSubmit={(e) => void onUploadSubmit(e)} className="grid gap-3">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="grid justify-items-center gap-1.5 rounded-xl border border-dashed border-accent-strong/50 bg-primary/5 px-4 py-6 text-center transition-colors hover:border-accent-strong hover:bg-primary/10"
-              >
-                <Upload className="size-7 text-lilac" aria-hidden />
-                <span className="text-sm font-medium">
-                  {file ? file.name : "Select file or click to browse"}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {uploadMode === "video" ? "MP4, WebM (max 100 MB)" : "PDF, DOCX, PNG, JPEG (max 100 MB)"}
-                </span>
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                className="hidden"
-                accept={uploadMode === "video" ? "video/*" : ".pdf,.doc,.docx,.png,.jpg,.jpeg"}
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              />
+              {uploadMode === "link" ? (
+                <div className="grid gap-1.5">
+                  <div className="relative">
+                    <Link2
+                      className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                      aria-hidden
+                    />
+                    <Input
+                      type="url"
+                      inputMode="url"
+                      value={linkUrl}
+                      onChange={(e) => setLinkUrl(e.target.value)}
+                      placeholder="https://example.com/lesson-resource"
+                      aria-label="Resource URL"
+                      className="rounded-xl bg-background/60 pl-9"
+                    />
+                  </div>
+                  <span className="text-[11px] text-muted-foreground">
+                    Supports safe http:// or https:// links (YouTube, Drive, KICD, articles).
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="grid justify-items-center gap-1.5 rounded-xl border border-dashed border-accent-strong/50 bg-primary/5 px-4 py-6 text-center transition-colors hover:border-accent-strong hover:bg-primary/10"
+                  >
+                    {uploadMode === "image" ? (
+                      <ImageIcon className="size-7 text-lilac" aria-hidden />
+                    ) : (
+                      <Upload className="size-7 text-lilac" aria-hidden />
+                    )}
+                    <span className="text-sm font-medium">
+                      {file ? file.name : "Select file or click to browse"}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {uploadMode === "video"
+                        ? "MP4, WebM, MOV (max 100 MB)"
+                        : uploadMode === "image"
+                          ? "PNG, JPG, WebP, GIF (max 25 MB)"
+                          : "PDF, DOC, DOCX (max 50 MB)"}
+                    </span>
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    className="hidden"
+                    accept={
+                      uploadMode === "video"
+                        ? "video/*"
+                        : uploadMode === "image"
+                          ? "image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
+                          : ".pdf,.doc,.docx,application/pdf"
+                    }
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0] ?? null;
+                      if (picked) {
+                        const check = validateResourceFile(picked, uploadMode);
+                        if (!check.ok) {
+                          toast.error(check.error);
+                          e.target.value = "";
+                          return;
+                        }
+                      }
+                      setFile(picked);
+                    }}
+                  />
+                </>
+              )}
 
               <Input
                 value={title}
@@ -297,7 +394,15 @@ function TeacherDashboard() {
                 className="rounded-xl bg-background/60"
               />
               <Button type="submit" disabled={busy} className="rounded-xl bg-gradient-brand shadow-glow">
-                {busy ? "Uploading…" : uploadMode === "video" ? "Submit Video Lesson" : "Upload Resource"}
+                {busy
+                  ? "Submitting…"
+                  : uploadMode === "video"
+                    ? "Submit Video Lesson"
+                    : uploadMode === "image"
+                      ? "Submit Image"
+                      : uploadMode === "link"
+                        ? "Submit Link"
+                        : "Upload Resource"}
               </Button>
             </form>
           </Panel>

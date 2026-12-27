@@ -37,7 +37,7 @@ export type LearningResource = {
   uploader_id: string;
   title: string;
   description: string | null;
-  resource_type: "pdf" | "notes" | "video" | "revision" | "assessment";
+  resource_type: "pdf" | "image" | "link" | "notes" | "video" | "revision" | "assessment";
   grade: number;
   subject: string;
   learning_area: string | null;
@@ -46,6 +46,8 @@ export type LearningResource = {
   file_path: string | null;
   file_name: string | null;
   file_size_bytes: number | null;
+  mime_type: string | null;
+  external_url: string | null;
   is_premium: boolean;
   status: "pending" | "approved" | "rejected" | "correction_requested";
   moderation_note: string | null;

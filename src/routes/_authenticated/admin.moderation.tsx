@@ -1,20 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { CheckCircle2, FileCheck2, MessageSquareWarning, XCircle } from "lucide-react";
+import { CheckCircle2, ExternalLink, FileCheck2, MessageSquareWarning, XCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { AppPage, EmptyState, Panel } from "@/components/app/parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { isSupabaseConfigured } from "@/integrations/supabase/client";
 import { appHead } from "@/lib/app-head";
+import { formatBytes } from "@/lib/offline-cache";
 import {
   dynamicDb,
   resourcesQuery,
   type LearningResource,
 } from "@/lib/platform-queries";
+import {
+  getSafeHref,
+  isImageFile,
+  isPdfFile,
+  resolveResourceAccessUrl,
+} from "@/lib/resource-upload";
 
 export const Route = createFileRoute("/_authenticated/admin/moderation")({
   head: () =>
@@ -42,6 +50,23 @@ function AdminModerationPage() {
     "pending",
   );
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [inspectItem, setInspectItem] = useState<{
+    resource: LearningResource;
+    url: string;
+  } | null>(null);
+
+  async function inspectAttachment(res: LearningResource) {
+    try {
+      const url = await resolveResourceAccessUrl(res);
+      if (!url) {
+        toast.info("No attachment or link on this resource.");
+        return;
+      }
+      setInspectItem({ resource: res, url });
+    } catch {
+      toast.error("Could not load attachment preview.");
+    }
+  }
 
   const moderate = useMutation({
     mutationFn: async (input: {
@@ -128,6 +153,37 @@ function AdminModerationPage() {
                   <p className="text-sm text-muted-foreground">{res.description}</p>
                 ) : null}
 
+                {getSafeHref(res.external_url) ? (
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="text-muted-foreground">Link:</span>
+                    <a
+                      href={getSafeHref(res.external_url) ?? "#"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 break-all text-cyan-accent hover:underline"
+                    >
+                      {getSafeHref(res.external_url)}
+                      <ExternalLink className="size-3 shrink-0" aria-hidden />
+                    </a>
+                  </div>
+                ) : res.file_path ? (
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <span className="text-muted-foreground">
+                      Attachment: {res.file_name ?? "Uploaded file"}
+                      {res.file_size_bytes ? ` (${formatBytes(res.file_size_bytes)})` : ""}
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-xs text-cyan-accent"
+                      onClick={() => void inspectAttachment(res)}
+                    >
+                      <ExternalLink className="mr-1 size-3.5" aria-hidden /> Inspect
+                    </Button>
+                  </div>
+                ) : null}
+
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <Input
                     placeholder="Moderation note for teacher (optional)"
@@ -187,6 +243,54 @@ function AdminModerationPage() {
           </div>
         )}
       </Panel>
+
+      <Dialog
+        open={Boolean(inspectItem)}
+        onOpenChange={(open) => {
+          if (!open) setInspectItem(null);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto bg-panel sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{inspectItem?.resource.title}</DialogTitle>
+          </DialogHeader>
+          {inspectItem ? (
+            <div className="grid gap-3">
+              {inspectItem.resource.resource_type === "image" ||
+              isImageFile({
+                type: inspectItem.resource.mime_type,
+                name: inspectItem.resource.file_name,
+              }) ? (
+                <img
+                  src={inspectItem.url}
+                  alt={inspectItem.resource.title}
+                  className="max-h-[65vh] w-full rounded-xl border border-border object-contain bg-background/60"
+                />
+              ) : isPdfFile({
+                  type: inspectItem.resource.mime_type,
+                  name: inspectItem.resource.file_name,
+                }) ? (
+                <iframe
+                  src={inspectItem.url}
+                  title={inspectItem.resource.title}
+                  className="h-[65vh] w-full rounded-xl border border-border bg-white"
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Open this file in a new tab to inspect its contents.
+                </p>
+              )}
+              <div className="flex justify-end">
+                <Button asChild variant="outline" className="rounded-xl">
+                  <a href={inspectItem.url} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="mr-1.5 size-4" /> Open in New Tab
+                  </a>
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </AppPage>
   );
 }
