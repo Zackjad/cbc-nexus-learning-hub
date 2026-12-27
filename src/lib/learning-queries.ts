@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { notFound } from "@tanstack/react-router";
 import { z } from "zod";
 
-import { supabase } from "@/integrations/supabase/client";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { isUuid, type CbcLevel } from "@/lib/learning-schemas";
 
 // The generated types mark every returned column as present; these are the ones that can be empty.
@@ -64,6 +64,16 @@ export const dashboardSummaryQuery = () =>
   queryOptions({
     queryKey: ["summary"],
     queryFn: async () => {
+      if (!isSupabaseConfigured()) {
+        return {
+          classes_teaching: 0,
+          classes_joined: 0,
+          students: 0,
+          todo: 0,
+          to_mark: 0,
+          marked: 0,
+        };
+      }
       const { data, error } = await supabase.rpc("dashboard_summary");
       if (error) throw error;
       return summarySchema.parse(data);
@@ -74,6 +84,7 @@ export const myClassesQuery = () =>
   queryOptions({
     queryKey: ["classes"],
     queryFn: async () => {
+      if (!isSupabaseConfigured()) return [];
       const { data, error } = await supabase.rpc("my_classes").limit(LIST_LIMIT);
       if (error) throw error;
       return data as ClassRow[];
@@ -125,6 +136,7 @@ export const myAssignmentsQuery = (classId?: string) =>
   queryOptions({
     queryKey: ["assignments", "list", classId ?? "all"],
     queryFn: async () => {
+      if (!isSupabaseConfigured()) return [];
       let query = supabase.rpc("my_assignments");
       if (classId) query = query.eq("class_id", classId);
       const { data, error } = await query.limit(LIST_LIMIT);

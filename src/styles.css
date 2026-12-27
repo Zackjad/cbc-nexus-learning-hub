@@ -76,44 +76,53 @@
   --color-accent-strong: var(--accent-strong);
   --color-lilac: var(--lilac);
   --color-success: var(--success);
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Poppins", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-cyan-accent: var(--cyan-accent);
+  --color-electric-blue: var(--electric-blue);
+  --color-amber-accent: var(--amber-accent);
+  --color-emerald-accent: var(--emerald-accent);
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Poppins", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
-/* CBC NEXUS is a single dark theme: midnight navy and purple. */
+/* CBC NEXUS is a single dark theme: deep obsidian navy with purple, electric blue, and cyan accents. */
 :root {
   color-scheme: dark;
   --radius: 1rem;
-  --background: oklch(0.145 0.055 285); /* Midnight Navy #08051F */
-  --foreground: oklch(1 0 0);
-  --panel: oklch(0.205 0.105 293); /* Deep Purple #18083B */
-  --card: oklch(0.19 0.085 291);
-  --card-foreground: oklch(1 0 0);
-  --popover: var(--card);
-  --popover-foreground: var(--card-foreground);
-  --primary: oklch(0.5 0.3 293); /* Royal Purple #7900FF */
+  --background: oklch(0.12 0.032 280); /* Deep Obsidian Navy #070614 */
+  --foreground: oklch(0.985 0.005 280);
+  --panel: oklch(0.15 0.04 282); /* Dark Rail / Surface #0C0A1E */
+  --card: oklch(0.165 0.048 283); /* Glass Card Surface #110E26 */
+  --card-foreground: oklch(0.985 0.005 280);
+  --popover: oklch(0.175 0.05 283);
+  --popover-foreground: oklch(0.985 0.005 280);
+  --primary: oklch(0.55 0.27 292); /* Royal Violet #7C3AED */
   --primary-foreground: oklch(1 0 0);
-  --accent-strong: oklch(0.57 0.27 305); /* Electric Violet #A020F0 */
-  --lilac: oklch(0.77 0.135 303); /* Light Purple #C69AFF */
-  --success: oklch(0.73 0.12 172); /* Teal #36BFA0 */
-  --secondary: oklch(0.25 0.11 293);
-  --secondary-foreground: oklch(1 0 0);
-  --muted: oklch(0.23 0.08 291);
-  --muted-foreground: oklch(0.74 0.04 295); /* Muted Grey #AAA4C0 */
-  --accent: oklch(0.29 0.13 295);
-  --accent-foreground: oklch(1 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.77 0.135 303 / 16%);
-  --input: oklch(0.77 0.135 303 / 22%);
-  --ring: oklch(0.77 0.135 303);
+  --accent-strong: oklch(0.6 0.25 304); /* Electric Violet #A855F7 */
+  --electric-blue: oklch(0.64 0.19 258); /* Electric Blue #3B82F6 */
+  --cyan-accent: oklch(0.79 0.14 205); /* Cyan #22D3EE */
+  --amber-accent: oklch(0.78 0.16 74); /* Amber #F59E0B */
+  --emerald-accent: oklch(0.74 0.16 162); /* Emerald #10B981 */
+  --lilac: oklch(0.78 0.13 300); /* Light Purple #C4A1FF */
+  --success: oklch(0.74 0.16 162); /* Emerald Teal */
+  --secondary: oklch(0.22 0.065 284);
+  --secondary-foreground: oklch(0.985 0.005 280);
+  --muted: oklch(0.21 0.05 284);
+  --muted-foreground: oklch(0.72 0.035 285);
+  --accent: oklch(0.24 0.075 288);
+  --accent-foreground: oklch(0.985 0.005 280);
+  --destructive: oklch(0.66 0.22 25);
+  --destructive-foreground: oklch(0.985 0.005 280);
+  --border: oklch(0.78 0.13 300 / 13%);
+  --input: oklch(0.78 0.13 300 / 19%);
+  --ring: oklch(0.7 0.19 288);
   --chart-1: var(--primary);
-  --chart-2: var(--success);
-  --chart-3: var(--lilac);
-  --chart-4: var(--accent-strong);
-  --chart-5: oklch(0.74 0.04 295);
+  --chart-2: var(--cyan-accent);
+  --chart-3: var(--electric-blue);
+  --chart-4: var(--emerald-accent);
+  --chart-5: var(--amber-accent);
   --sidebar: var(--panel);
-  --sidebar-foreground: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.985 0.005 280);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: oklch(1 0 0);
   --sidebar-accent: var(--accent);
@@ -121,14 +130,20 @@
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
 
-  --gradient-brand: linear-gradient(135deg, var(--primary), var(--accent-strong));
-  --gradient-panel: linear-gradient(160deg, var(--panel), var(--background));
-  --shadow-glow: 0 10px 40px -12px color-mix(in oklab, var(--primary) 70%, transparent);
-  --shadow-card: 0 20px 50px -30px color-mix(in oklab, var(--accent-strong) 45%, transparent);
+  --gradient-brand: linear-gradient(135deg, var(--primary), var(--electric-blue));
+  --gradient-brand-violet: linear-gradient(135deg, #7c3aed, #a855f7, #3b82f6);
+  --gradient-welcome: linear-gradient(135deg, oklch(0.41 0.22 288 / 88%), oklch(0.32 0.16 266 / 92%), oklch(0.22 0.08 275 / 96%));
+  --gradient-panel: linear-gradient(165deg, oklch(0.175 0.05 283 / 92%), oklch(0.135 0.036 280 / 96%));
+  --shadow-glow: 0 10px 36px -12px color-mix(in oklab, var(--primary) 65%, transparent);
+  --shadow-card: 0 18px 46px -28px color-mix(in oklab, var(--primary) 38%, transparent);
 }
 
 @utility bg-gradient-brand {
   background-image: var(--gradient-brand);
+}
+
+@utility bg-gradient-welcome {
+  background-image: var(--gradient-welcome);
 }
 
 @utility bg-gradient-panel {
@@ -136,7 +151,7 @@
 }
 
 @utility text-gradient-brand {
-  background-image: linear-gradient(120deg, var(--foreground) 10%, var(--lilac) 55%, var(--accent-strong));
+  background-image: linear-gradient(120deg, var(--foreground) 10%, var(--lilac) 52%, var(--cyan-accent));
   background-clip: text;
   color: transparent;
 }
@@ -151,8 +166,40 @@
 
 @utility bg-aurora {
   background-image:
-    radial-gradient(60rem 30rem at 85% -10%, color-mix(in oklab, var(--primary) 38%, transparent), transparent 70%),
-    radial-gradient(40rem 26rem at 0% 20%, color-mix(in oklab, var(--accent-strong) 20%, transparent), transparent 70%);
+    radial-gradient(64rem 34rem at 82% -12%, color-mix(in oklab, var(--primary) 26%, transparent), transparent 68%),
+    radial-gradient(48rem 28rem at 6% 18%, color-mix(in oklab, var(--electric-blue) 16%, transparent), transparent 68%),
+    radial-gradient(36rem 24rem at 60% 100%, color-mix(in oklab, var(--cyan-accent) 8%, transparent), transparent 72%);
+}
+
+@utility kpi-blue {
+  border-color: color-mix(in oklab, var(--electric-blue) 48%, transparent);
+  background-image: linear-gradient(155deg, color-mix(in oklab, var(--electric-blue) 14%, var(--card)), var(--card) 62%);
+}
+
+@utility kpi-purple {
+  border-color: color-mix(in oklab, var(--accent-strong) 50%, transparent);
+  background-image: linear-gradient(155deg, color-mix(in oklab, var(--primary) 18%, var(--card)), var(--card) 62%);
+}
+
+@utility kpi-amber {
+  border-color: color-mix(in oklab, var(--amber-accent) 46%, transparent);
+  background-image: linear-gradient(155deg, color-mix(in oklab, var(--amber-accent) 12%, var(--card)), var(--card) 62%);
+}
+
+@utility kpi-emerald {
+  border-color: color-mix(in oklab, var(--emerald-accent) 46%, transparent);
+  background-image: linear-gradient(155deg, color-mix(in oklab, var(--emerald-accent) 12%, var(--card)), var(--card) 62%);
+}
+
+@utility kpi-cyan {
+  border-color: color-mix(in oklab, var(--cyan-accent) 45%, transparent);
+  background-image: linear-gradient(155deg, color-mix(in oklab, var(--cyan-accent) 12%, var(--card)), var(--card) 62%);
+}
+
+@utility nav-active-glow {
+  border-color: color-mix(in oklab, var(--accent-strong) 65%, transparent);
+  background-image: linear-gradient(90deg, color-mix(in oklab, var(--primary) 28%, transparent), color-mix(in oklab, var(--electric-blue) 12%, transparent));
+  box-shadow: 0 0 22px -8px color-mix(in oklab, var(--primary) 75%, transparent);
 }
 
 @layer base {

@@ -1,1 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7900FF"/><stop offset="1" stop-color="#A020F0"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g)"/><path d="M32 12 12 21l20 9 20-9-20-9Z" fill="#fff"/><path d="M20 27.5v6.5c3.5 3 7.5 4.5 12 4.5s8.500-1.500 12-4.500v-6.500l-12 5.400-12-5.400Z" fill="#fff" opacity=".85"/><path d="M12 42c7-2.500 13.500-1.500 20 3 6.500-4.500 13-5.500 20-3v8c-7-2.500-13.500-1.500-20 3-6.500-4.500-13-5.500-20-3v-8Z" fill="#fff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#3B0764" stop-opacity="0.9"/>
+      <stop offset="65%" stop-color="#130D24"/>
+      <stop offset="100%" stop-color="#090612"/>
+    </radialGradient>
+    <linearGradient id="capTop" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#F5D0FE"/>
+      <stop offset="18%" stop-color="#C084FC"/>
+      <stop offset="55%" stop-color="#8B2CF5"/>
+      <stop offset="100%" stop-color="#5B21B6"/>
+    </linearGradient>
+    <linearGradient id="purpleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D946EF"/>
+      <stop offset="45%" stop-color="#9333EA"/>
+      <stop offset="100%" stop-color="#5B21B6"/>
+    </linearGradient>
+    <linearGradient id="silverGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#E2E8F0"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+    <linearGradient id="orbitGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7E22CE" stop-opacity="0.2"/>
+      <stop offset="40%" stop-color="#C084FC"/>
+      <stop offset="70%" stop-color="#E879F9"/>
+      <stop offset="100%" stop-color="#9333EA" stop-opacity="0.3"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="128" height="128" rx="28" fill="url(#bgGlow)"/>
+  <rect x="1.5" y="1.5" width="125" height="125" rx="26.5" stroke="#A855F7" stroke-opacity="0.32" stroke-width="2"/>
+
+  <!-- Orbital swooshes -->
+  <path d="M18 82 C10 74, 14 58, 28 49" stroke="url(#orbitGrad)" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M98 33 C114 35, 118 50, 96 66" stroke="url(#orbitGrad)" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M18 82 C26 88, 38 83, 48 76" stroke="#A855F7" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
+
+  <!-- Outer purple book cover -->
+  <path d="M31 49 L19 85 C38 81, 52 86, 64 98 C76 86, 90 81, 109 85 L97 49 L90 52 L100 79 C84 76, 73 81, 64 91 C55 81, 44 76, 28 79 L38 52 Z" fill="url(#purpleGrad)"/>
+
+  <!-- Inner silver book pages -->
+  <path d="M40 43 L31 74 C42 73, 50 75, 58 81 L48 70 L53 47 Z" fill="url(#silverGrad)"/>
+  <path d="M88 43 L97 74 C86 73, 78 75, 70 81 L80 70 L75 47 Z" fill="url(#silverGrad)"/>
+
+  <!-- Stylized interlocking N center ribbon -->
+  <path d="M49 52 L57 52 L71 78 L64 85 Z" fill="url(#silverGrad)"/>
+  <path d="M49 52 L56 52 L56 80 L49 74 Z" fill="url(#purpleGrad)"/>
+  <path d="M72 47 L79 44 L79 75 L72 79 Z" fill="url(#purpleGrad)"/>
+  <path d="M51 54 L68 78 L72 75 L56 51 Z" fill="url(#silverGrad)"/>
+
+  <!-- Inner lower page accent curves -->
+  <path d="M33 77 C43 75, 52 78, 60 85 C51 80, 42 78, 32 80 Z" fill="#F8FAFC"/>
+  <path d="M95 77 C85 75, 76 78, 68 85 C77 80, 86 78, 96 80 Z" fill="#F8FAFC"/>
+
+  <!-- Graduation cap -->
+  <path d="M64 17 L96 31 L64 43 L32 31 Z" fill="url(#capTop)"/>
+  <path d="M64 17 L96 31 L92 32.5 L64 20 L36 32.5 L32 31 Z" fill="#FAE8FF" opacity="0.75"/>
+  <!-- Cap base (beveled) -->
+  <path d="M47 37 L64 43.5 L64 56 L47 49 Z" fill="#7C3AED"/>
+  <path d="M81 37 L64 43.5 L64 56 L81 49 Z" fill="#5B21B6"/>
+
+  <!-- Tassel on right -->
+  <path d="M92 31.5 L92 43" stroke="#C084FC" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="92" cy="44" r="2.8" fill="#E879F9"/>
+  <path d="M89.8 46.5 L94.2 46.5 L95.5 58 L88.5 58 Z" fill="url(#purpleGrad)"/>
+</svg>

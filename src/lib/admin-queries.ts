@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
-import { supabase } from "@/integrations/supabase/client";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { ADMIN_PAGE_SIZE } from "@/lib/admin-search";
 
 // Every read here goes through a database function that returns nothing to non-administrators.
@@ -58,6 +58,20 @@ export const adminOverviewQuery = () =>
   queryOptions({
     queryKey: ["admin", "overview"],
     queryFn: async () => {
+      if (!isSupabaseConfigured()) {
+        return {
+          users: 0,
+          students: 0,
+          teachers: 0,
+          admins: 0,
+          classes: 0,
+          lessons: 0,
+          assignments: 0,
+          submissions: 0,
+          marked: 0,
+          signups: [],
+        };
+      }
       const { data, error } = await supabase.rpc("admin_overview");
       if (error) throw error;
       return overviewSchema.parse(data);
@@ -73,6 +87,7 @@ export const adminUsersQuery = (params: UsersParams = {}) => {
   return queryOptions({
     queryKey: ["admin", "users", { q, type, page }],
     queryFn: async () => {
+      if (!isSupabaseConfigured()) return [];
       const { data, error } = await supabase.rpc("admin_list_users", {
         _search: q,
         _type: type,
@@ -93,6 +108,7 @@ export const adminClassesQuery = (params: ListParams = {}) => {
   return queryOptions({
     queryKey: ["admin", "classes", { q, page }],
     queryFn: async () => {
+      if (!isSupabaseConfigured()) return [];
       const { data, error } = await supabase.rpc("admin_list_classes", {
         _search: q,
         _limit: ADMIN_PAGE_SIZE,
@@ -108,6 +124,7 @@ export const adminActivityQuery = () =>
   queryOptions({
     queryKey: ["admin", "activity"],
     queryFn: async () => {
+      if (!isSupabaseConfigured()) return [];
       const { data, error } = await supabase.rpc("admin_activity", { _limit: 10 });
       if (error) throw error;
       return data as AdminActivityRow[];
@@ -119,6 +136,7 @@ export const isSuperAdminQuery = (userId: string) =>
   queryOptions({
     queryKey: ["is-super-admin", userId],
     queryFn: async () => {
+      if (!isSupabaseConfigured() || !userId) return false;
       const { data, error } = await supabase.rpc("has_role", {
         _user_id: userId,
         _role: "super_admin",

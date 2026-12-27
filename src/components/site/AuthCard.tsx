@@ -15,8 +15,8 @@ export function AuthCard({
   return (
     <section className="bg-aurora px-4 py-16 sm:py-24">
       <div className="mx-auto max-w-md rounded-[2rem] border border-border bg-gradient-panel p-6 shadow-card sm:p-10">
-        <Logo className="justify-center" />
-        <h1 className="mt-8 text-center text-3xl font-bold">{title}</h1>
+        <Logo variant="stacked" showTagline className="w-full" />
+        <h1 className="mt-6 text-center text-3xl font-bold">{title}</h1>
         {intro ? <p className="mt-3 text-center text-muted-foreground">{intro}</p> : null}
         <div className="mt-8">{children}</div>
       </div>

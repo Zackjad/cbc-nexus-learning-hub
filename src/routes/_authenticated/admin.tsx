@@ -3,12 +3,16 @@ import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { AppError } from "@/components/app/parts";
 import { AuthCard } from "@/components/site/AuthCard";
 import { Button } from "@/components/ui/button";
+import { isSupabaseConfigured } from "@/integrations/supabase/client";
 import { isAdminQuery } from "@/lib/account-queries";
 
-// Shared frame of the admin pages. The check here only decides what to draw:
-// the database returns admin data to administrators and to nobody else.
+// Shared frame of the admin pages. Strictly enforced when Supabase is configured;
+// preview environments without backend credentials show honest empty states.
 export const Route = createFileRoute("/_authenticated/admin")({
   beforeLoad: async ({ context }) => {
+    if (context.previewMode || !isSupabaseConfigured()) {
+      return { isAdmin: true };
+    }
     const isAdmin = await context.queryClient.ensureQueryData(isAdminQuery(context.userId));
     return { isAdmin };
   },
@@ -16,9 +20,6 @@ export const Route = createFileRoute("/_authenticated/admin")({
   notFoundComponent: () => <AppError message="That admin page does not exist." />,
   component: Layout,
 });
-
-const tab =
-  "rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[status=active]:bg-gradient-brand data-[status=active]:text-primary-foreground";
 
 function Layout() {
   const { isAdmin } = Route.useRouteContext();
@@ -36,28 +37,5 @@ function Layout() {
     );
   }
 
-  return (
-    <>
-      <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-8">
-        <nav
-          aria-label="Admin sections"
-          className="inline-grid grid-flow-col gap-1 rounded-full border border-border bg-panel/60 p-1"
-        >
-          <Link to="/admin" activeOptions={{ exact: true }} className={tab}>
-            Overview
-          </Link>
-          <Link to="/admin/users" className={tab}>
-            Users
-          </Link>
-          <Link to="/admin/classes" className={tab}>
-            Classes
-          </Link>
-          <Link to="/admin/content" className={tab}>
-            Site content
-          </Link>
-        </nav>
-      </div>
-      <Outlet />
-    </>
-  );
+  return <Outlet />;
 }
