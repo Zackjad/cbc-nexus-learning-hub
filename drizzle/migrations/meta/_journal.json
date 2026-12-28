@@ -36,6 +36,13 @@
       "when": 1798363541263,
       "tag": "0004_profile_extras_site_content",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798451278963,
+      "tag": "0005_platform_upgrade",
+      "breakpoints": true
     }
   ]
 }

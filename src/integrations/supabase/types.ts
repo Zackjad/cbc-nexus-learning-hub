@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      activity_logs: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          details: NonNullable<Json>
+          entity_id: string | null
+          entity_type: string | null
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          entity_id?: string | null
+          entity_type?: string | null
+          id?: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          entity_id?: string | null
+          entity_type?: string | null
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_logs_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       admin_audit_log: {
         Row: {
           action: string
@@ -38,6 +77,123 @@ export type Database = {
           target_id?: string | null
         }
         Relationships: []
+      }
+      ai_conversations: {
+        Row: {
+          created_at: string
+          grade: number | null
+          id: string
+          subject: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          grade?: number | null
+          id?: string
+          subject?: string | null
+          title?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          grade?: number | null
+          id?: string
+          subject?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_conversations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_messages: {
+        Row: {
+          content: string
+          conversation_id: string
+          created_at: string
+          id: string
+          role: string
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          role: string
+        }
+        Update: {
+          content?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          role?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      announcements: {
+        Row: {
+          audience: string
+          author_id: string
+          body: string
+          category: string
+          created_at: string
+          id: string
+          published_at: string
+          scheduled_for: string | null
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          audience?: string
+          author_id: string
+          body: string
+          category?: string
+          created_at?: string
+          id?: string
+          published_at?: string
+          scheduled_for?: string | null
+          title: string
+        }
+        Update: {
+          audience?: string
+          author_id?: string
+          body?: string
+          category?: string
+          created_at?: string
+          id?: string
+          published_at?: string
+          scheduled_for?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "announcements_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       assignments: {
         Row: {
@@ -74,6 +230,40 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      career_pathways: {
+        Row: {
+          career_title: string
+          created_at: string
+          id: string
+          key_skills: string[]
+          pathway_name: string
+          required_subjects: string[]
+          summary: string
+          training_routes: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          career_title: string
+          created_at?: string
+          id?: string
+          key_skills?: string[]
+          pathway_name: string
+          required_subjects?: string[]
+          summary: string
+          training_routes?: string | null
+        }
+        Update: {
+          career_title?: string
+          created_at?: string
+          id?: string
+          key_skills?: string[]
+          pathway_name?: string
+          required_subjects?: string[]
+          summary?: string
+          training_routes?: string | null
+        }
+        Relationships: []
       }
       class_members: {
         Row: {
@@ -148,6 +338,216 @@ export type Database = {
           },
         ]
       }
+      curriculum_strands: {
+        Row: {
+          created_at: string
+          id: string
+          learning_outcome: string | null
+          strand_number: number
+          sub_strand: string | null
+          subject_id: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          learning_outcome?: string | null
+          strand_number?: number
+          sub_strand?: string | null
+          subject_id: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          learning_outcome?: string | null
+          strand_number?: number
+          sub_strand?: string | null
+          subject_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "curriculum_strands_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "curriculum_subjects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      curriculum_subjects: {
+        Row: {
+          created_at: string
+          grade: number
+          id: string
+          learning_area: string
+          name: string
+          pathway: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          grade: number
+          id?: string
+          learning_area: string
+          name: string
+          pathway?: string | null
+        }
+        Update: {
+          created_at?: string
+          grade?: number
+          id?: string
+          learning_area?: string
+          name?: string
+          pathway?: string | null
+        }
+        Relationships: []
+      }
+      developer_profile: {
+        Row: {
+          avatar_url: string | null
+          bio: string
+          contact_email: string | null
+          contact_phone: string | null
+          description: string
+          id: boolean
+          intro: string
+          mission: string
+          name: string
+          role_title: string
+          social_links: NonNullable<Json>
+          updated_at: string
+          vision: string
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_url?: string | null
+          bio?: string
+          contact_email?: string | null
+          contact_phone?: string | null
+          description?: string
+          id?: boolean
+          intro?: string
+          mission?: string
+          name?: string
+          role_title?: string
+          social_links?: NonNullable<Json>
+          updated_at?: string
+          vision?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          bio?: string
+          contact_email?: string | null
+          contact_phone?: string | null
+          description?: string
+          id?: boolean
+          intro?: string
+          mission?: string
+          name?: string
+          role_title?: string
+          social_links?: NonNullable<Json>
+          updated_at?: string
+          vision?: string
+        }
+        Relationships: []
+      }
+      learning_resources: {
+        Row: {
+          created_at: string
+          description: string | null
+          download_count: number
+          external_url: string | null
+          file_name: string | null
+          file_path: string | null
+          file_size_bytes: number | null
+          grade: number
+          id: string
+          is_premium: boolean
+          learning_area: string | null
+          mime_type: string | null
+          moderated_at: string | null
+          moderated_by: string | null
+          moderation_note: string | null
+          resource_type: string
+          status: string
+          strand: string | null
+          sub_strand: string | null
+          subject: string
+          title: string
+          uploader_id: string
+          view_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          download_count?: number
+          external_url?: string | null
+          file_name?: string | null
+          file_path?: string | null
+          file_size_bytes?: number | null
+          grade: number
+          id?: string
+          is_premium?: boolean
+          learning_area?: string | null
+          mime_type?: string | null
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_note?: string | null
+          resource_type: string
+          status?: string
+          strand?: string | null
+          sub_strand?: string | null
+          subject: string
+          title: string
+          uploader_id: string
+          view_count?: number
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          download_count?: number
+          external_url?: string | null
+          file_name?: string | null
+          file_path?: string | null
+          file_size_bytes?: number | null
+          grade?: number
+          id?: string
+          is_premium?: boolean
+          learning_area?: string | null
+          mime_type?: string | null
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_note?: string | null
+          resource_type?: string
+          status?: string
+          strand?: string | null
+          sub_strand?: string | null
+          subject?: string
+          title?: string
+          uploader_id?: string
+          view_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "learning_resources_moderated_by_fkey"
+            columns: ["moderated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "learning_resources_uploader_id_fkey"
+            columns: ["uploader_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lessons: {
         Row: {
           class_id: string
@@ -181,6 +581,105 @@ export type Database = {
           },
         ]
       }
+      mpesa_transactions: {
+        Row: {
+          amount_ksh: number
+          checkout_request_id: string | null
+          created_at: string
+          duration_days: number
+          id: string
+          idempotency_key: string
+          merchant_request_id: string | null
+          mpesa_receipt_number: string | null
+          phone_number: string
+          result_desc: string | null
+          status: string
+          user_id: string
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_ksh: number
+          checkout_request_id?: string | null
+          created_at?: string
+          duration_days: number
+          id?: string
+          idempotency_key: string
+          merchant_request_id?: string | null
+          mpesa_receipt_number?: string | null
+          phone_number: string
+          result_desc?: string | null
+          status?: string
+          user_id: string
+          verified_at?: string | null
+        }
+        Update: {
+          amount_ksh?: number
+          checkout_request_id?: string | null
+          created_at?: string
+          duration_days?: number
+          id?: string
+          idempotency_key?: string
+          merchant_request_id?: string | null
+          mpesa_receipt_number?: string | null
+          phone_number?: string
+          result_desc?: string | null
+          status?: string
+          user_id?: string
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mpesa_transactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          kind: string
+          link_path: string | null
+          read_at: string | null
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          kind?: string
+          link_path?: string | null
+          read_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          link_path?: string | null
+          read_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pending_role_grants: {
         Row: {
           created_at: string
@@ -200,6 +699,37 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_settings: {
+        Row: {
+          id: boolean
+          maintenance_message: string
+          maintenance_mode: boolean
+          platform_name: string
+          premium_duration_days: number
+          premium_price_ksh: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          maintenance_message?: string
+          maintenance_mode?: boolean
+          platform_name?: string
+          premium_duration_days?: number
+          premium_price_ksh?: number
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          maintenance_message?: string
+          maintenance_mode?: boolean
+          platform_name?: string
+          premium_duration_days?: number
+          premium_price_ksh?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           account_type: Database["public"]["Enums"]["account_type"] | null
@@ -210,8 +740,17 @@ export type Database = {
           full_name: string
           grade: number | null
           id: string
+          is_premium: boolean
+          is_suspended: boolean
+          is_verified: boolean
+          premium_expires_at: string | null
+          privacy_public_profile: boolean
+          qualifications: string | null
           school: string | null
+          subjects_taught: string[]
           updated_at: string
+          username: string | null
+          verification_status: string
         }
         ComputedFields: never
         Insert: {
@@ -223,8 +762,17 @@ export type Database = {
           full_name?: string
           grade?: number | null
           id: string
+          is_premium?: boolean
+          is_suspended?: boolean
+          is_verified?: boolean
+          premium_expires_at?: string | null
+          privacy_public_profile?: boolean
+          qualifications?: string | null
           school?: string | null
+          subjects_taught?: string[]
           updated_at?: string
+          username?: string | null
+          verification_status?: string
         }
         Update: {
           account_type?: Database["public"]["Enums"]["account_type"] | null
@@ -235,10 +783,53 @@ export type Database = {
           full_name?: string
           grade?: number | null
           id?: string
+          is_premium?: boolean
+          is_suspended?: boolean
+          is_verified?: boolean
+          premium_expires_at?: string | null
+          privacy_public_profile?: boolean
+          qualifications?: string | null
           school?: string | null
+          subjects_taught?: string[]
           updated_at?: string
+          username?: string | null
+          verification_status?: string
         }
         Relationships: []
+      }
+      resource_bookmarks: {
+        Row: {
+          created_at: string
+          resource_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          resource_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          resource_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "resource_bookmarks_resource_id_fkey"
+            columns: ["resource_id"]
+            isOneToOne: false
+            referencedRelation: "learning_resources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "resource_bookmarks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       site_settings: {
         Row: {
@@ -261,6 +852,48 @@ export type Database = {
           id?: boolean
         }
         Relationships: []
+      }
+      study_timetable: {
+        Row: {
+          created_at: string
+          day_of_week: number
+          id: string
+          session_type: string
+          start_time: string
+          subject: string
+          topic: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          day_of_week: number
+          id?: string
+          session_type?: string
+          start_time: string
+          subject: string
+          topic: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          day_of_week?: number
+          id?: string
+          session_type?: string
+          start_time?: string
+          subject?: string
+          topic?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_timetable_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       submissions: {
         Row: {
@@ -311,6 +944,58 @@ export type Database = {
           },
         ]
       }
+      subscriptions: {
+        Row: {
+          amount_ksh: number
+          created_at: string
+          expires_at: string
+          id: string
+          plan: string
+          starts_at: string
+          status: string
+          transaction_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_ksh: number
+          created_at?: string
+          expires_at: string
+          id?: string
+          plan?: string
+          starts_at?: string
+          status?: string
+          transaction_id?: string | null
+          user_id: string
+        }
+        Update: {
+          amount_ksh?: number
+          created_at?: string
+          expires_at?: string
+          id?: string
+          plan?: string
+          starts_at?: string
+          status?: string
+          transaction_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "mpesa_transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       support_links: {
         Row: {
           created_at: string
@@ -335,6 +1020,119 @@ export type Database = {
           value?: string
         }
         Relationships: []
+      }
+      support_tickets: {
+        Row: {
+          admin_reply: string | null
+          category: string
+          created_at: string
+          id: string
+          message: string
+          replied_at: string | null
+          replied_by: string | null
+          status: string
+          subject: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_reply?: string | null
+          category: string
+          created_at?: string
+          id?: string
+          message: string
+          replied_at?: string | null
+          replied_by?: string | null
+          status?: string
+          subject: string
+          user_id: string
+        }
+        Update: {
+          admin_reply?: string | null
+          category?: string
+          created_at?: string
+          id?: string
+          message?: string
+          replied_at?: string | null
+          replied_by?: string | null
+          status?: string
+          subject?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_tickets_replied_by_fkey"
+            columns: ["replied_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "support_tickets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teacher_verifications: {
+        Row: {
+          created_at: string
+          document_path: string | null
+          id: string
+          notes: string | null
+          qualifications: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          reviewer_notes: string | null
+          status: string
+          teacher_id: string
+          tsc_number: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          document_path?: string | null
+          id?: string
+          notes?: string | null
+          qualifications: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          reviewer_notes?: string | null
+          status?: string
+          teacher_id: string
+          tsc_number?: string | null
+        }
+        Update: {
+          created_at?: string
+          document_path?: string | null
+          id?: string
+          notes?: string | null
+          qualifications?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          reviewer_notes?: string | null
+          status?: string
+          teacher_id?: string
+          tsc_number?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_verifications_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teacher_verifications_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
