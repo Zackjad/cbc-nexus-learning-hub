@@ -138,12 +138,13 @@ export async function uploadResourceFile(
   userId: string,
   file: File,
 ): Promise<{ filePath: string; fileName: string; fileSizeBytes: number; mimeType: string }> {
+  if (!userId) throw new Error("Sign in before uploading a resource.");
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100) || "resource";
   const uniqueId =
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const path = `resources/${userId}/${uniqueId}-${safeName}`;
+  const path = `${userId}/resources/${uniqueId}-${safeName}`;
 
   const { error } = await supabase.storage.from(RESOURCE_BUCKET).upload(path, file, {
     contentType: file.type || "application/octet-stream",
@@ -151,6 +152,11 @@ export async function uploadResourceFile(
   });
 
   if (error) {
+    if (error.message.toLowerCase().includes("row-level security")) {
+      throw new Error(
+        `Storage RLS denied this upload. The '${RESOURCE_BUCKET}' INSERT policy must allow authenticated users to upload only under their own '<user-id>/resources/' folder. ${error.message}`,
+      );
+    }
     throw new Error(
       error.message ||
         `Could not upload file. Ensure the '${RESOURCE_BUCKET}' storage bucket exists in Supabase.`,
@@ -163,6 +169,16 @@ export async function uploadResourceFile(
     fileSizeBytes: file.size,
     mimeType: file.type || "application/octet-stream",
   };
+}
+
+export async function removeUploadedResourceFile(userId: string, filePath: string): Promise<void> {
+  if (!userId || !filePath.startsWith(`${userId}/`)) {
+    throw new Error("Cannot remove a resource file outside your upload folder.");
+  }
+  const { error } = await supabase.storage.from(RESOURCE_BUCKET).remove([filePath]);
+  if (error) {
+    throw new Error(error.message || "Could not remove the failed resource upload.");
+  }
 }
 
 /** Resolves either an external safe URL or a short-lived signed URL for a stored file. */

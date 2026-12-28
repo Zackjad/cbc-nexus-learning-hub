@@ -42,6 +42,7 @@ import { dashboardSummaryQuery, myAssignmentsQuery, myClassesQuery } from "@/lib
 import { CBC_SUBJECTS, dynamicDb } from "@/lib/platform-queries";
 import {
   normalizeSafeResourceUrl,
+  removeUploadedResourceFile,
   uploadResourceFile,
   validateResourceFile,
 } from "@/lib/resource-upload";
@@ -128,8 +129,8 @@ function TeacherDashboard() {
     }
 
     setBusy(true);
+    let filePath: string | null = null;
     try {
-      let filePath: string | null = null;
       let fileName: string | null = null;
       let fileSizeBytes: number | null = null;
       let mimeType: string | null = null;
@@ -157,7 +158,19 @@ function TeacherDashboard() {
         status: "pending",
       });
       if (error) {
-        toast.error("Could not submit resource. Ensure the latest SQL migration in /docs/ is applied.");
+        if (filePath) {
+          try {
+            await removeUploadedResourceFile(userId, filePath);
+          } catch (cleanupError) {
+            console.error("[Resource upload] Could not clean up rejected file:", cleanupError);
+          }
+        }
+        const detail = error.message || "Database rejected the resource row.";
+        toast.error(
+          detail.toLowerCase().includes("row-level security")
+            ? `Resource row rejected by RLS: ${detail}. Verify the resource INSERT policy is applied.`
+            : `Could not submit resource: ${detail}`,
+        );
         return;
       }
       setTitle("");

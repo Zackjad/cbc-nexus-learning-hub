@@ -51,6 +51,7 @@ import {
   isImageFile,
   isPdfFile,
   normalizeSafeResourceUrl,
+  removeUploadedResourceFile,
   resolveResourceAccessUrl,
   uploadResourceFile,
   validateResourceFile,
@@ -243,8 +244,8 @@ function LibraryPage() {
     }
 
     setSubmitting(true);
+    let filePath: string | null = null;
     try {
-      let filePath: string | null = null;
       let fileName: string | null = null;
       let fileSizeBytes: number | null = null;
       let mimeType: string | null = null;
@@ -275,9 +276,18 @@ function LibraryPage() {
       });
 
       if (error) {
+        if (filePath) {
+          try {
+            await removeUploadedResourceFile(userId, filePath);
+          } catch (cleanupError) {
+            console.error("[Resource upload] Could not clean up rejected file:", cleanupError);
+          }
+        }
+        const detail = error.message || "Database rejected the resource row.";
         setFormError(
-          error.message ||
-            "Could not submit resource. Ensure the latest SQL migration in /docs/ has been applied.",
+          detail.toLowerCase().includes("row-level security")
+            ? `Resource row rejected by RLS: ${detail}. Verify the resource INSERT policy is applied.`
+            : `Could not submit resource: ${detail}`,
         );
         return;
       }
