@@ -1,13 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
 export const NEXUS_MODELS = {
   helium: "gemini-helium",
-  flashLite: "gemini-3.5-flash-lite",
+  flashLite: "gemini-3.1-flash-lite",
 } as const;
 
 export type NexusModelId = (typeof NEXUS_MODELS)[keyof typeof NEXUS_MODELS];
 export type NexusModelChoice = "auto" | NexusModelId;
+
+const LOVABLE_GATEWAY_MODELS: Record<NexusModelId, string> = {
+  [NEXUS_MODELS.helium]: "google/gemini-helium",
+  [NEXUS_MODELS.flashLite]: "google/gemini-3.1-flash-lite",
+};
 
 export type NexusRoleId = "tutor" | "deep_reasoning" | "exam_coach" | "fast_helper" | "custom";
 
@@ -59,7 +66,7 @@ const aiRequestSchema = z.object({
     .default("tutor"),
   customSystemInstruction: z.string().trim().max(1200).optional(),
   modelChoice: z
-    .enum(["auto", "gemini-helium", "gemini-3.5-flash-lite"])
+    .enum(["auto", "gemini-helium", "gemini-3.1-flash-lite"])
     .default("auto"),
   history: z
     .array(
@@ -75,7 +82,7 @@ const aiRequestSchema = z.object({
 export type NexusAiRequest = z.infer<typeof aiRequestSchema>;
 
 export type NexusAiResponse =
-  | { ok: true; reply: string; model: NexusModelId; thinkingLevel?: "high" | "minimal" }
+  | { ok: true; reply: string; model: NexusModelId }
   | { ok: false; error: string; code: "NOT_CONFIGURED" | "INVALID_INPUT" | "API_ERROR" };
 
 const ROLE_INSTRUCTIONS: Record<Exclude<NexusRoleId, "custom">, string> = {
@@ -99,27 +106,26 @@ const MODE_INSTRUCTIONS: Record<NexusAiRequest["mode"], string> = {
     "Solve the equation or STEM problem step by step, stating the formula used, explaining every algebraic transformation, checking units, and giving the final answer clearly.",
 };
 
-function resolveModelAndThinking(data: NexusAiRequest): {
-  model: NexusModelId;
-  thinkingLevel?: "high" | "minimal";
-} {
+function resolveModel(data: NexusAiRequest): NexusModelId {
   if (data.modelChoice === NEXUS_MODELS.flashLite) {
-    return { model: NEXUS_MODELS.flashLite, thinkingLevel: "minimal" };
+    return NEXUS_MODELS.flashLite;
   }
   if (data.modelChoice === NEXUS_MODELS.helium) {
-    if (data.role === "deep_reasoning" || data.mode === "solve_equation") {
-      return { model: NEXUS_MODELS.helium, thinkingLevel: "high" };
-    }
-    return { model: NEXUS_MODELS.helium };
+    return NEXUS_MODELS.helium;
   }
-  // Auto routing across supported free-tier models
   if (data.role === "fast_helper" || data.mode === "summarize") {
-    return { model: NEXUS_MODELS.flashLite, thinkingLevel: "minimal" };
+    return NEXUS_MODELS.flashLite;
   }
-  if (data.role === "deep_reasoning" || data.mode === "solve_equation") {
-    return { model: NEXUS_MODELS.helium, thinkingLevel: "high" };
+  return NEXUS_MODELS.helium;
+}
+
+class LovableGatewayError extends Error {
+  constructor(
+    readonly statusCode: number,
+    readonly body: string,
+  ) {
+    super(`Lovable AI gateway returned ${statusCode}.`);
   }
-  return { model: NEXUS_MODELS.helium };
 }
 
 function extractUpstreamError(err: unknown): { status?: number; detail: string } {
@@ -154,23 +160,19 @@ function extractUpstreamError(err: unknown): { status?: number; detail: string }
   return status !== undefined ? { status, detail } : { detail };
 }
 
-function buildInputText(data: NexusAiRequest): string {
-  const cleanHistory = data.history
-    .map((m) => ({ role: m.role, content: m.content.trim() }))
-    .filter((m) => m.content.length > 0);
+type GatewayMessage = {
+  role: "system" | "user" | "assistant";
+  content: string;
+};
 
-  if (cleanHistory.length === 0) return data.message;
-
-  const transcript = cleanHistory
-    .map((m) => `${m.role === "assistant" ? "NEXUS AI" : "Student"}: ${m.content}`)
-    .join("\n\n");
-
+function buildMessages(data: NexusAiRequest, systemInstruction: string): GatewayMessage[] {
   return [
-    "Conversation history:",
-    transcript,
-    "",
-    `Student's latest message: ${data.message}`,
-  ].join("\n");
+    { role: "system", content: systemInstruction },
+    ...data.history
+      .map((message) => ({ role: message.role, content: message.content.trim() }))
+      .filter((message) => message.content.length > 0),
+    { role: "user", content: data.message },
+  ];
 }
 
 function isRetryableStatus(status: number | undefined, detail: string): boolean {
@@ -180,54 +182,51 @@ function isRetryableStatus(status: number | undefined, detail: string): boolean 
   return detail.includes("UNAVAILABLE") || detail.includes("DEADLINE_EXCEEDED");
 }
 
-function readInteractionReply(interaction: {
-  output_text?: string | undefined;
-  steps?: Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }> | undefined;
-}): string {
-  if (typeof interaction.output_text === "string" && interaction.output_text.trim()) {
-    return interaction.output_text.trim();
-  }
-  const chunks: string[] = [];
-  for (const step of interaction.steps ?? []) {
-    if (step?.type === "model_output" && Array.isArray(step.content)) {
-      for (const block of step.content) {
-        if (block?.type === "text" && typeof block.text === "string") {
-          chunks.push(block.text);
-        }
-      }
-    }
-  }
-  return chunks.join("").trim();
+function readChatCompletionReply(payload: unknown): string {
+  if (!payload || typeof payload !== "object") return "";
+  const choices = (payload as { choices?: unknown }).choices;
+  if (!Array.isArray(choices)) return "";
+  const message = (choices[0] as { message?: unknown } | undefined)?.message;
+  if (!message || typeof message !== "object") return "";
+  const content = (message as { content?: unknown }).content;
+  if (typeof content === "string") return content.trim();
+  if (!Array.isArray(content)) return "";
+  return content
+    .filter(
+      (block): block is { type: "text"; text: string } =>
+        Boolean(block) &&
+        typeof block === "object" &&
+        (block as { type?: unknown }).type === "text" &&
+        typeof (block as { text?: unknown }).text === "string",
+    )
+    .map((block) => block.text)
+    .join("")
+    .trim();
 }
 
-/** Reports whether Gemini is configured on the server without ever exposing the API key. */
+/** Reports whether Lovable's AI gateway is configured without exposing its key. */
 export const getNexusAiStatus = createServerFn({ method: "GET" }).handler(async () => ({
-  configured: Boolean(process.env["GEMINI_API_KEY"]?.trim()),
+  configured: Boolean(process.env["LOVABLE_API_KEY"]?.trim()),
   model: NEXUS_MODELS.helium,
   availableModels: [NEXUS_MODELS.helium, NEXUS_MODELS.flashLite],
 }));
 
-/** Server-side multi-turn NEXUS AI chatbot powered by Gemini (Interactions API). */
+/** Server-side multi-turn NEXUS AI chatbot powered by Gemini through Lovable's AI gateway. */
 export const askNexusAi = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((raw: unknown) => aiRequestSchema.parse(raw))
   .handler(async ({ data }): Promise<NexusAiResponse> => {
-    const apiKey = process.env["GEMINI_API_KEY"]?.trim();
+    const apiKey = process.env["LOVABLE_API_KEY"]?.trim();
     if (!apiKey) {
       return {
         ok: false,
         code: "NOT_CONFIGURED",
         error:
-          "NEXUS AI is not configured yet. Add GEMINI_API_KEY in Settings > Secrets to enable live AI tutoring.",
+          "NEXUS AI is not configured for this server. Enable Lovable's AI Gateway for this project.",
       };
     }
 
-    const { GoogleGenAI } = await import("@google/genai");
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: { headers: { "User-Agent": "aistudio-build" } },
-    });
-
-    const { model, thinkingLevel } = resolveModelAndThinking(data);
+    const model = resolveModel(data);
     const rolePrompt =
       data.role === "custom" && data.customSystemInstruction?.trim()
         ? `User-defined role instructions: ${data.customSystemInstruction.trim()}`
@@ -241,25 +240,36 @@ export const askNexusAi = createServerFn({ method: "POST" })
       "Never invent facts or curriculum codes you are uncertain about. Keep formatting clean and readable without raw HTML.",
     ].join(" ");
 
-    const input = buildInputText(data);
+    const messages = buildMessages(data, systemInstruction);
 
     let lastErr: unknown;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        const interaction = await ai.interactions.create({
-          model,
-          input,
-          system_instruction: systemInstruction,
-          ...(thinkingLevel ? { generation_config: { thinking_level: thinkingLevel } } : {}),
-          store: false,
+        const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: LOVABLE_GATEWAY_MODELS[model],
+            messages,
+          }),
         });
 
-        const reply = readInteractionReply(
-          interaction as {
-            output_text?: string | undefined;
-            steps?: Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }> | undefined;
-          },
-        );
+        const responseBody = await response.text();
+        if (!response.ok) {
+          throw new LovableGatewayError(response.status, responseBody);
+        }
+
+        let payload: unknown;
+        try {
+          payload = JSON.parse(responseBody);
+        } catch {
+          throw new Error("Lovable AI gateway returned an invalid response.");
+        }
+
+        const reply = readChatCompletionReply(payload);
         if (!reply) {
           return {
             ok: false,
@@ -268,9 +278,7 @@ export const askNexusAi = createServerFn({ method: "POST" })
           };
         }
 
-        return thinkingLevel
-          ? { ok: true, reply, model, thinkingLevel }
-          : { ok: true, reply, model };
+        return { ok: true, reply, model };
       } catch (err) {
         lastErr = err;
         const { status, detail } = extractUpstreamError(err);
@@ -288,6 +296,7 @@ export const askNexusAi = createServerFn({ method: "POST" })
 
     if (
       status === 403 ||
+      status === 401 ||
       upper.includes("API_KEY_INVALID") ||
       upper.includes("API KEY NOT VALID") ||
       upper.includes("PERMISSION_DENIED") ||
@@ -297,16 +306,16 @@ export const askNexusAi = createServerFn({ method: "POST" })
         ok: false,
         code: "API_ERROR",
         error:
-          "The Gemini API key could not be validated. Please check GEMINI_API_KEY in Settings > Secrets.",
+          "Lovable's AI Gateway rejected the request. Check that the gateway is enabled for this project.",
       };
     }
 
-    if (status === 429 || upper.includes("RESOURCE_EXHAUSTED")) {
+    if (status === 402 || status === 429 || upper.includes("RESOURCE_EXHAUSTED")) {
       return {
         ok: false,
         code: "API_ERROR",
         error:
-          "NEXUS AI has reached its rate or quota limit. Please wait a moment or check your key tier in Settings > Secrets.",
+          "NEXUS AI has reached its usage or quota limit. Please wait or check the project's AI Gateway usage.",
       };
     }
 
@@ -339,7 +348,7 @@ export const askNexusAi = createServerFn({ method: "POST" })
         code: "API_ERROR",
         error: reason
           ? `NEXUS AI request error: ${reason}`
-          : "NEXUS AI could not process that request. Please check GEMINI_API_KEY in Settings > Secrets or try rephrasing your question.",
+          : "NEXUS AI could not process that request. Please try rephrasing your question.",
       };
     }
 

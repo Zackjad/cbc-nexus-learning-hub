@@ -467,9 +467,9 @@ export function AppShell({
 
         {!configured ? (
           <div className="border-b border-amber-accent/30 bg-amber-accent/10 px-4 py-2 text-center text-xs text-foreground/90 sm:px-6">
-            Supabase is not connected in this preview — showing real empty states with no mock data. Add{" "}
+            Lovable Cloud is not connected in this preview — showing real empty states with no mock data. Add{" "}
             <span className="font-mono">VITE_SUPABASE_URL</span> and{" "}
-            <span className="font-mono">VITE_SUPABASE_PUBLISHABLE_KEY</span> to enable live accounts and database records.
+            <span className="font-mono">VITE_SUPABASE_PUBLISHABLE_KEY</span> from your Lovable Cloud project to enable live accounts and database records.
           </div>
         ) : null}
 

@@ -32,7 +32,7 @@ export const Route = createFileRoute("/_authenticated/nexus-ai")({
   head: () =>
     appHead(
       "NEXUS AI Study Assistant",
-      "Multi-turn Kenyan CBC AI chatbot powered by Gemini with custom roles, conversation history, and fast/reasoning model routing.",
+      "Multi-turn Kenyan CBC AI chatbot powered by Gemini through Lovable's AI Gateway, with custom roles, conversation history, and fast/reasoning model routing.",
     ),
   component: NexusAiPage,
 });
@@ -127,7 +127,7 @@ function NexusAiPage() {
   return (
     <AppPage
       title="NEXUS AI Study Assistant"
-      intro="Multi-turn Gemini chatbot with persistent conversation history, selectable tutor roles, and automatic routing between Gemini Helium and Gemini 3.5 Flash-Lite."
+      intro="Multi-turn Gemini chatbot with persistent conversation history, selectable tutor roles, and automatic routing between Gemini Helium and Gemini 3.1 Flash-Lite."
       action={
         <Button type="button" onClick={handleNewChat} className="rounded-xl bg-gradient-brand shadow-glow">
           <Plus className="mr-1.5 size-4" /> New Chat
@@ -211,7 +211,7 @@ function NexusAiPage() {
               <SelectContent>
                 <SelectItem value="auto">Auto (Best Fit)</SelectItem>
                 <SelectItem value="gemini-helium">Gemini Helium (Reasoning)</SelectItem>
-                <SelectItem value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Fast)</SelectItem>
+                <SelectItem value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite (Fast)</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -220,11 +220,8 @@ function NexusAiPage() {
         <p className="mt-3 text-xs text-muted-foreground">
           {activeRoleMeta?.description}{" "}
           <span className="text-muted-foreground/80">
-            (Auto uses <span className="font-mono">gemini-helium</span> for tutoring and deep
-            reasoning, and <span className="font-mono">gemini-3.5-flash-lite</span> for fast
-            summaries and quick recall. Paid models{" "}
-            <span className="font-mono">gemini-4-carbon</span> and{" "}
-            <span className="font-mono">gemini-4-neon</span> are not enabled.)
+            (Auto uses Gemini Helium for tutoring and deeper reasoning, and Gemini 3.1 Flash-Lite
+            for fast summaries and quick recall through Lovable&apos;s AI Gateway.)
           </span>
         </p>
 

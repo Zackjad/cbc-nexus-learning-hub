@@ -1,15 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  Brain,
-  Check,
-  Copy,
-  MessageSquarePlus,
-  RotateCcw,
-  Send,
-  Sparkles,
-  Trash2,
-} from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -24,6 +14,16 @@ import {
   type NexusRoleId,
 } from "@/lib/nexus-ai.functions";
 import { cn } from "@/lib/utils";
+import {
+  Brain,
+  Check,
+  Copy,
+  MessageSquarePlus,
+  RotateCcw,
+  Send,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 
 export type NexusChatMessage = {
   id: string;
@@ -83,7 +83,7 @@ function createEmptyThread(): NexusConversationThread {
 }
 
 function modelLabel(model: NexusModelId | undefined): string {
-  if (model === "gemini-3.5-flash-lite") return "Flash-Lite";
+  if (model === "gemini-3.1-flash-lite") return "Flash-Lite";
   return "Helium";
 }
 
@@ -321,7 +321,7 @@ export function NexusAiWidget({
             </h2>
             <p className="truncate text-xs text-muted-foreground">
               {activeRole?.label ?? "CBC Study Tutor"} · Grade {grade} · {subject}
-              {status ? (status.configured ? " · Gemini Ready" : " · Needs Key") : ""}
+              {status ? (status.configured ? " · Gemini Ready" : " · Gateway Needed") : ""}
             </p>
           </div>
         </div>
@@ -362,13 +362,12 @@ export function NexusAiWidget({
               NEXUS AI remembers your conversation history in this thread so you can ask follow-up
               questions, switch between <strong className="text-foreground">Gemini Helium</strong>{" "}
               (reasoning &amp; tutoring) and{" "}
-              <strong className="text-foreground">Gemini 3.5 Flash-Lite</strong> (fast answers), and
+              <strong className="text-foreground">Gemini 3.1 Flash-Lite</strong> (fast answers), and
               assign custom tutor roles.
             </p>
             {status && !status.configured ? (
               <p className="mt-3 rounded-lg border border-amber-accent/35 bg-amber-accent/10 px-3 py-2 text-xs text-amber-200">
-                Add <span className="font-mono">GEMINI_API_KEY</span> in Settings &gt; Secrets to
-                activate live AI responses.
+                Enable Lovable&apos;s AI Gateway for this project to activate live Gemini responses.
               </p>
             ) : null}
           </div>
