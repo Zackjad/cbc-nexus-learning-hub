@@ -1,14 +1,27 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/hooks/use-auth";
+import {
+  deleteNexusMessages,
+  saveNexusConversationMessage,
+} from "@/lib/nexus-ai-conversations";
 import {
   askNexusAi,
   getNexusAiStatus,
   NEXUS_ROLES,
   type NexusAiRequest,
+  type NexusAiMode,
   type NexusModelChoice,
   type NexusModelId,
   type NexusRoleId,
@@ -19,10 +32,13 @@ import {
   Check,
   Copy,
   MessageSquarePlus,
+  Mic,
+  Paperclip,
   RotateCcw,
   Send,
   Sparkles,
   Trash2,
+  Volume2,
 } from "lucide-react";
 
 export type NexusChatMessage = {
@@ -35,6 +51,8 @@ export type NexusChatMessage = {
   retryMode?: NexusAiRequest["mode"];
 };
 
+type NexusUserMessage = NexusChatMessage & { role: "user" };
+
 export type NexusConversationThread = {
   id: string;
   title: string;
@@ -44,7 +62,7 @@ export type NexusConversationThread = {
 
 const QUICK_ACTIONS: {
   label: string;
-  mode: NexusAiRequest["mode"];
+  mode: NexusAiMode;
   prompt: (subject: string, grade: number) => string;
 }[] = [
   {
@@ -67,11 +85,73 @@ const QUICK_ACTIONS: {
   },
   {
     label: "Quick Flashcards",
-    mode: "summarize",
+    mode: "flashcards",
     prompt: (subject, grade) =>
       `Give me 5 quick revision flashcards (Term — Short Definition) for Grade ${grade} ${subject}.`,
   },
 ];
+
+type NexusAttachment = {
+  name: string;
+  documentContext?: string;
+  imageDataUrl?: string;
+};
+
+type SpeechRecognitionLike = {
+  lang: string;
+  interimResults: boolean;
+  onresult: ((event: {
+    resultIndex: number;
+    results: ArrayLike<ArrayLike<{ transcript: string }>>;
+  }) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+
+function readImageAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") resolve(reader.result);
+      else reject(new Error("Could not read the selected image."));
+    };
+    reader.onerror = () => reject(new Error("Could not read the selected image."));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function readAttachment(file: File): Promise<NexusAttachment> {
+  const maxBytes = 8 * 1024 * 1024;
+  if (file.size === 0 || file.size > maxBytes) {
+    throw new Error("Choose a non-empty image or text file smaller than 8 MB.");
+  }
+
+  if (["image/png", "image/jpeg", "image/webp"].includes(file.type.toLowerCase())) {
+    return { name: file.name, imageDataUrl: await readImageAsDataUrl(file) };
+  }
+
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  if (
+    file.size <= 1024 * 1024 &&
+    (["txt", "md", "csv"].includes(extension ?? "") ||
+      ["text/plain", "text/markdown", "text/csv"].includes(file.type.toLowerCase()))
+  ) {
+    const text = await file.text();
+    if (!text.trim()) throw new Error("The selected text file is empty.");
+    if (text.length > 30_000) {
+      throw new Error("Text attachments are limited to 30,000 characters.");
+    }
+    return { name: file.name, documentContext: text };
+  }
+
+  throw new Error(
+    "This version supports PNG, JPG, WebP, TXT, Markdown, and CSV attachments. PDF, DOCX, and PPTX extraction is not configured yet.",
+  );
+}
 
 function createEmptyThread(): NexusConversationThread {
   return {
@@ -106,6 +186,7 @@ export function NexusAiWidget({
   mode = "chat",
   role = "tutor",
   customSystemInstruction = "",
+  difficulty = "medium",
   modelChoice = "auto",
   compact = true,
   thread,
@@ -117,12 +198,15 @@ export function NexusAiWidget({
   mode?: NexusAiRequest["mode"];
   role?: NexusRoleId;
   customSystemInstruction?: string;
+  difficulty?: "easy" | "medium" | "hard";
   modelChoice?: NexusModelChoice;
   compact?: boolean;
   thread?: NexusConversationThread;
   onThreadChange?: (next: NexusConversationThread) => void;
   onNewChat?: () => void;
 }) {
+  const { user } = useAuth();
+  const userId = user?.id ?? "";
   const storageKey = "cbc_nexus_ai_compact_thread_v1";
   const [internalThread, setInternalThread] = useState<NexusConversationThread>(() => {
     if (compact) {
@@ -137,7 +221,12 @@ export function NexusAiWidget({
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [attachment, setAttachment] = useState<NexusAttachment | null>(null);
+  const [listening, setListening] = useState(false);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
   const scrollEndRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const speechRecognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   const { data: status } = useQuery({
     queryKey: ["nexus-ai-status"],
@@ -183,43 +272,79 @@ export function NexusAiWidget({
       setCopiedId(id);
       window.setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 1600);
     } catch {
-      // clipboard unavailable
+      toast.error("Clipboard access is unavailable in this browser.");
     }
   }
 
-  async function send(text: string, requestMode: NexusAiRequest["mode"] = mode) {
+  async function send(
+    text: string,
+    requestMode: NexusAiMode = mode,
+    options: { existingUser?: NexusUserMessage; removeMessageIds?: string[] } = {},
+  ) {
     const trimmed = text.trim();
     if (!trimmed || busy) return;
 
-    const userMsg: NexusChatMessage = {
-      id: crypto.randomUUID(),
-      role: "user",
-      content: trimmed,
-      createdAt: new Date().toISOString(),
-    };
+    const submittedAttachment = options.existingUser ? null : attachment;
+    const storedContent = `${trimmed}${submittedAttachment ? `\n[Attachment: ${submittedAttachment.name}]` : ""}`;
+    const userMsg =
+      options.existingUser ??
+      ({
+        id: crypto.randomUUID(),
+        role: "user",
+        content: storedContent,
+        createdAt: new Date().toISOString(),
+        retryMode: requestMode,
+      } satisfies NexusUserMessage);
 
-    const nextHistory = messages
+    const userIndex = messages.findIndex((message) => message.id === userMsg.id);
+    const historySource = options.existingUser ? messages.slice(0, userIndex) : messages;
+    const nextHistory = historySource
       .filter((m): m is NexusChatMessage & { role: "user" | "assistant" } => m.role !== "error")
       .slice(-20)
-      .map((m) => ({ role: m.role, content: m.content }));
+      .map((m) => ({ role: m.role, content: m.content.slice(-4000) }));
 
     const nextTitle =
       messages.length === 0 ? trimmed.slice(0, 48) + (trimmed.length > 48 ? "…" : "") : activeThread.title;
 
-    const withUser: NexusConversationThread = {
-      ...activeThread,
-      title: nextTitle,
-      messages: [...messages, userMsg],
-      updatedAt: new Date().toISOString(),
-    };
+    const withUser = options.existingUser
+      ? {
+          ...activeThread,
+          messages: messages.filter(
+            (message) => !options.removeMessageIds?.includes(message.id),
+          ),
+          updatedAt: new Date().toISOString(),
+        }
+      : {
+          ...activeThread,
+          title: nextTitle,
+          messages: [...messages, userMsg],
+          updatedAt: new Date().toISOString(),
+        };
 
     if (onThreadChange) onThreadChange(withUser);
     else setInternalThread(withUser);
 
     setInput("");
+    setAttachment(null);
     setBusy(true);
 
     try {
+      if (!options.existingUser) {
+        await saveNexusConversationMessage({
+          userId,
+          conversationId: activeThread.id,
+          title: nextTitle,
+          grade,
+          subject,
+          message: {
+            id: userMsg.id,
+            role: "user",
+            content: userMsg.content,
+            created_at: userMsg.createdAt,
+          },
+        });
+      }
+
       const res = await askNexusAi({
         data: {
           message: trimmed,
@@ -227,6 +352,14 @@ export function NexusAiWidget({
           subject,
           mode: requestMode,
           role,
+          difficulty,
+          ...(submittedAttachment?.name ? { attachmentName: submittedAttachment.name } : {}),
+          ...(submittedAttachment?.documentContext
+            ? { documentContext: submittedAttachment.documentContext }
+            : {}),
+          ...(submittedAttachment?.imageDataUrl
+            ? { imageDataUrl: submittedAttachment.imageDataUrl }
+            : {}),
           ...(role === "custom" && customSystemInstruction.trim()
             ? { customSystemInstruction: customSystemInstruction.trim() }
             : {}),
@@ -243,6 +376,39 @@ export function NexusAiWidget({
           model: res.model,
           createdAt: new Date().toISOString(),
         };
+        try {
+          await saveNexusConversationMessage({
+            userId,
+            conversationId: activeThread.id,
+            title: nextTitle,
+            grade,
+            subject,
+            message: {
+              id: assistantMsg.id,
+              role: "assistant",
+              content: assistantMsg.content,
+              created_at: assistantMsg.createdAt,
+            },
+          });
+        } catch (error) {
+          const saveError: NexusChatMessage = {
+            id: crypto.randomUUID(),
+            role: "error",
+            content:
+              error instanceof Error
+                ? `The response was generated but could not be saved: ${error.message}`
+                : "The response was generated but could not be saved.",
+            createdAt: new Date().toISOString(),
+          };
+          const unsavedReply: NexusConversationThread = {
+            ...withUser,
+            messages: [...withUser.messages, assistantMsg, saveError],
+            updatedAt: new Date().toISOString(),
+          };
+          if (onThreadChange) onThreadChange(unsavedReply);
+          else setInternalThread(unsavedReply);
+          return;
+        }
         const withReply: NexusConversationThread = {
           ...withUser,
           messages: [...withUser.messages, assistantMsg],
@@ -267,11 +433,14 @@ export function NexusAiWidget({
         if (onThreadChange) onThreadChange(withErr);
         else setInternalThread(withErr);
       }
-    } catch {
+    } catch (error) {
       const errMsg: NexusChatMessage = {
         id: crypto.randomUUID(),
         role: "error",
-        content: "Could not reach NEXUS AI right now. Please try again.",
+        content:
+          error instanceof Error
+            ? `NEXUS AI could not complete or save this request: ${error.message}`
+            : "NEXUS AI could not complete or save this request. Please check your connection and retry.",
         createdAt: new Date().toISOString(),
         retryPrompt: trimmed,
         retryMode: requestMode,
@@ -287,6 +456,103 @@ export function NexusAiWidget({
       setBusy(false);
     }
   }
+
+  async function regenerateReply(assistantMessage: NexusChatMessage) {
+    const assistantIndex = messages.findIndex((message) => message.id === assistantMessage.id);
+    const previousUser = messages
+      .slice(0, assistantIndex)
+      .reverse()
+      .find((message): message is NexusUserMessage => message.role === "user");
+    if (!previousUser || assistantIndex !== messages.length - 1) return;
+
+    try {
+      await deleteNexusMessages(userId, activeThread.id, [assistantMessage.id]);
+      await send(previousUser.content, previousUser.retryMode ?? mode, {
+        existingUser: previousUser,
+        removeMessageIds: [assistantMessage.id],
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not regenerate this response.");
+    }
+  }
+
+  async function selectAttachment(file: File | undefined) {
+    if (!file) return;
+    try {
+      setAttachment(await readAttachment(file));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not read this attachment.");
+    }
+  }
+
+  function startVoiceInput() {
+    const speechWindow = window as Window & {
+      SpeechRecognition?: SpeechRecognitionConstructor;
+      webkitSpeechRecognition?: SpeechRecognitionConstructor;
+    };
+    const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+    if (!Recognition) {
+      toast.error("Speech-to-text is not supported by this browser.");
+      return;
+    }
+
+    const recognition = new Recognition();
+    recognition.lang = "en-KE";
+    recognition.interimResults = false;
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .slice(event.resultIndex)
+        .map((result) => result[0]?.transcript ?? "")
+        .join(" ")
+        .trim();
+      if (transcript) setInput((current) => `${current} ${transcript}`.trim());
+    };
+    recognition.onerror = (event) => {
+      toast.error(`Speech recognition failed: ${event.error}.`);
+    };
+    recognition.onend = () => {
+      setListening(false);
+      speechRecognitionRef.current = null;
+    };
+    speechRecognitionRef.current = recognition;
+    setListening(true);
+    try {
+      recognition.start();
+    } catch (error) {
+      setListening(false);
+      speechRecognitionRef.current = null;
+      toast.error(error instanceof Error ? error.message : "Could not start speech recognition.");
+    }
+  }
+
+  function speakReply(id: string, text: string) {
+    if (!("speechSynthesis" in window)) {
+      toast.error("Text-to-speech is not supported by this browser.");
+      return;
+    }
+    if (speakingId === id) {
+      window.speechSynthesis.cancel();
+      setSpeakingId(null);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.onend = () => setSpeakingId(null);
+    utterance.onerror = () => {
+      setSpeakingId(null);
+      toast.error("Could not play this response aloud.");
+    };
+    setSpeakingId(id);
+    window.speechSynthesis.speak(utterance);
+  }
+
+  useEffect(
+    () => () => {
+      speechRecognitionRef.current?.stop();
+      window.speechSynthesis?.cancel();
+    },
+    [],
+  );
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -321,7 +587,7 @@ export function NexusAiWidget({
             </h2>
             <p className="truncate text-xs text-muted-foreground">
               {activeRole?.label ?? "CBC Study Tutor"} · Grade {grade} · {subject}
-              {status ? (status.configured ? " · Gemini Ready" : " · Gateway Needed") : ""}
+              {status ? (status.configured ? " · AI Gateway Configured" : " · Gateway Needed") : ""}
             </p>
           </div>
         </div>
@@ -393,22 +659,44 @@ export function NexusAiWidget({
                       : `NEXUS AI · ${modelLabel(m.model)}`}
                 </span>
                 {m.role === "assistant" ? (
-                  <button
-                    type="button"
-                    aria-label="Copy response"
-                    onClick={() => void copyReply(m.id, m.content)}
-                    className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] hover:bg-accent/60 hover:text-foreground"
-                  >
-                    {copiedId === m.id ? (
-                      <>
-                        <Check className="size-3 text-emerald-accent" /> Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="size-3" /> Copy
-                      </>
-                    )}
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label={speakingId === m.id ? "Stop reading response" : "Read response aloud"}
+                      onClick={() => speakReply(m.id, m.content)}
+                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] hover:bg-accent/60 hover:text-foreground"
+                    >
+                      <Volume2 className="size-3" />
+                      {speakingId === m.id ? "Stop" : "Listen"}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Copy response"
+                      onClick={() => void copyReply(m.id, m.content)}
+                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] hover:bg-accent/60 hover:text-foreground"
+                    >
+                      {copiedId === m.id ? (
+                        <>
+                          <Check className="size-3 text-emerald-accent" /> Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="size-3" /> Copy
+                        </>
+                      )}
+                    </button>
+                    {messages[messages.length - 1]?.id === m.id ? (
+                      <button
+                        type="button"
+                        aria-label="Regenerate response"
+                        disabled={busy}
+                        onClick={() => void regenerateReply(m)}
+                        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] hover:bg-accent/60 hover:text-foreground disabled:opacity-50"
+                      >
+                        <RotateCcw className="size-3" /> Regenerate
+                      </button>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
               <p className="whitespace-pre-wrap">{m.content}</p>
@@ -417,11 +705,22 @@ export function NexusAiWidget({
                   type="button"
                   disabled={busy}
                   onClick={() => {
-                    commitThread((prev) => ({
-                      ...prev,
-                      messages: prev.messages.filter((item) => item.id !== m.id),
-                    }));
-                    void send(m.retryPrompt!, m.retryMode ?? mode);
+                    const priorUser = messages
+                      .slice(0, messages.findIndex((item) => item.id === m.id))
+                      .reverse()
+                      .find((item): item is NexusUserMessage => item.role === "user");
+                    if (priorUser) {
+                      void send(priorUser.content, m.retryMode ?? mode, {
+                        existingUser: priorUser,
+                        removeMessageIds: [m.id],
+                      });
+                    } else {
+                      commitThread((prev) => ({
+                        ...prev,
+                        messages: prev.messages.filter((item) => item.id !== m.id),
+                      }));
+                      void send(m.retryPrompt!, m.retryMode ?? mode);
+                    }
                   }}
                   className="mt-2 inline-flex items-center gap-1 rounded-md border border-red-300/30 bg-background/40 px-2 py-1 text-xs font-medium text-red-100 hover:bg-background/70 disabled:opacity-50"
                 >
@@ -440,6 +739,27 @@ export function NexusAiWidget({
       </div>
 
       <div className="border-t border-border bg-panel/80 p-3">
+        {attachment ? (
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-accent-strong/30 bg-background/60 px-3 py-1.5 text-xs">
+            <span className="truncate">{attachment.name}</span>
+            <button type="button" onClick={() => setAttachment(null)} aria-label="Remove attachment">
+              <Trash2 className="size-3.5 text-muted-foreground" />
+            </button>
+          </div>
+        ) : null}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,.txt,.md,.csv,text/plain,text/markdown,text/csv"
+          className="hidden"
+          onChange={(event) => {
+            void selectAttachment(event.currentTarget.files?.[0]);
+            event.currentTarget.value = "";
+          }}
+        />
+        <p className="mb-2 text-[10px] text-muted-foreground">
+          Attachments are processed for this request only. Supported: PNG, JPG, WebP, TXT, MD, CSV.
+        </p>
         <form onSubmit={onSubmit} className="flex items-end gap-2">
           <Textarea
             value={input}
@@ -451,6 +771,30 @@ export function NexusAiWidget({
             aria-label="Ask NEXUS AI"
             className="max-h-28 min-h-10 resize-none rounded-xl border-border bg-background/70 py-2 text-sm"
           />
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            disabled={busy}
+            aria-label="Attach image or text file"
+            title="Attach image or text file"
+            onClick={() => fileInputRef.current?.click()}
+            className="size-10 shrink-0 rounded-xl"
+          >
+            <Paperclip className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            disabled={busy || listening}
+            aria-label={listening ? "Listening" : "Use voice input"}
+            title={listening ? "Listening…" : "Use voice input"}
+            onClick={startVoiceInput}
+            className="size-10 shrink-0 rounded-xl"
+          >
+            <Mic className="size-4" />
+          </Button>
           <Button
             type="submit"
             size="icon"
