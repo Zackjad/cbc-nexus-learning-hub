@@ -60,6 +60,7 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/library")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Digital Library",

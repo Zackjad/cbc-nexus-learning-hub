@@ -17,6 +17,7 @@ import {
 } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/_authenticated/admin/verifications")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Teacher Verifications",

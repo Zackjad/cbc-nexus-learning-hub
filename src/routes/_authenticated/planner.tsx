@@ -30,6 +30,7 @@ import { myAssignmentsQuery } from "@/lib/learning-queries";
 import { CBC_SUBJECTS } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/_authenticated/planner")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Personal Academic Planner",

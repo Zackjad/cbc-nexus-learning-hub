@@ -11,6 +11,7 @@ import { careerPathwaysQuery, type CareerPathway } from "@/lib/platform-queries"
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/careers")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Career & Pathway Guidance",

@@ -31,6 +31,7 @@ import { describeLearningError, myClassesQuery } from "@/lib/learning-queries";
 import { classSchema } from "@/lib/learning-schemas";
 
 export const Route = createFileRoute("/_authenticated/classes/")({
+  staticData: { sitemap: false },
   head: () => appHead("My Classes", "The CBC NEXUS classes you teach or have joined."),
   loader: ({ context }) => context.queryClient.ensureQueryData(myClassesQuery()),
   errorComponent: () => <AppError message="We could not load your classes." />,

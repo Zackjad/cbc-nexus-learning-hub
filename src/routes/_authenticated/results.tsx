@@ -41,6 +41,7 @@ import { CBC_SUBJECTS } from "@/lib/platform-queries";
 import { downloadCsv, printReportPdf } from "@/lib/report-export";
 
 export const Route = createFileRoute("/_authenticated/results")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Results & Academic Performance",

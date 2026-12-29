@@ -17,6 +17,7 @@ import {
 import { appHead } from "@/lib/app-head";
 
 export const Route = createFileRoute("/_authenticated/offline")({
+  staticData: { sitemap: false },
   head: () => appHead("Offline Mode", "Manage downloaded learning resources on this device."),
   component: OfflinePage,
 });

@@ -43,6 +43,13 @@
       "when": 1798451278963,
       "tag": "0005_platform_upgrade",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798542256338,
+      "tag": "0006_classroom_files_access",
+      "breakpoints": true
     }
   ]
 }

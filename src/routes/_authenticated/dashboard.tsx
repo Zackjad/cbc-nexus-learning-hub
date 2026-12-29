@@ -46,6 +46,7 @@ import {
 } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
+  staticData: { sitemap: false },
   head: () => appHead("Student Dashboard", "Your CBC NEXUS learning overview, timetable, and AI tutor."),
   errorComponent: () => <AppError message="We could not load your dashboard." />,
   notFoundComponent: () => <AppError message="We could not load your dashboard." />,

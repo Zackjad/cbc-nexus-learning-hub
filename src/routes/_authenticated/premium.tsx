@@ -33,6 +33,7 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/premium")({
+  staticData: { sitemap: false },
   head: () => appHead("Premium Membership — KSh 100", "Upgrade with verified M-Pesa payment."),
   component: PremiumPage,
 });

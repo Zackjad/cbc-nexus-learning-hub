@@ -18,6 +18,7 @@ import { parseListSearch, type ListSearch } from "@/lib/admin-search";
 import { appHead } from "@/lib/app-head";
 
 export const Route = createFileRoute("/_authenticated/admin/classes")({
+  staticData: { sitemap: false },
   head: () => appHead("Classes — Admin Portal", "Every CBC NEXUS class, for administrators."),
   validateSearch: (search: Record<string, unknown>): ListSearch => parseListSearch(search),
   loaderDeps: ({ search }) => ({ q: search.q, page: search.page }),

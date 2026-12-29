@@ -28,6 +28,7 @@ import { profileSchema } from "@/lib/learning-schemas";
 import { dynamicDb } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/_authenticated/account")({
+  staticData: { sitemap: false },
   head: () => appHead("Profile & Settings", "Your CBC NEXUS profile, avatar, privacy, and password."),
   errorComponent: () => <AppError message="We could not load your profile." />,
   notFoundComponent: () => <AppError message="We could not load your profile." />,

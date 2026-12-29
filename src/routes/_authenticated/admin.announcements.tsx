@@ -26,6 +26,7 @@ import {
 } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/_authenticated/admin/announcements")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Announcements",

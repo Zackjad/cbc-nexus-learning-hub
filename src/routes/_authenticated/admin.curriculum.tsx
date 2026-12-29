@@ -26,6 +26,7 @@ import {
 } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/_authenticated/admin/curriculum")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Curriculum Management",

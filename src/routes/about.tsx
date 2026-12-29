@@ -6,6 +6,7 @@ import { SupportLinksRow } from "@/components/site/SocialLinks";
 import { developerProfileQuery, INITIAL_DEVELOPER_PROFILE } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/about")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "About — CBC NEXUS" },

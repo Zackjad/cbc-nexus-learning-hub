@@ -9,6 +9,7 @@ import { isAdminQuery } from "@/lib/account-queries";
 // Shared frame of the admin pages. Strictly enforced when Supabase is configured;
 // preview environments without backend credentials show honest empty states.
 export const Route = createFileRoute("/_authenticated/admin")({
+  staticData: { sitemap: false },
   beforeLoad: async ({ context }) => {
     if (context.previewMode || !isSupabaseConfigured()) {
       return { isAdmin: true };

@@ -25,6 +25,7 @@ import {
 } from "@/lib/resource-upload";
 
 export const Route = createFileRoute("/_authenticated/admin/moderation")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Content Moderation",

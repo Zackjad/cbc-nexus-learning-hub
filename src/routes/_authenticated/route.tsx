@@ -8,6 +8,7 @@ import { isAdminQuery, profileQuery } from "@/lib/account-queries";
 // Everything under this folder requires a signed-in user when Supabase is configured.
 // In unconfigured preview environments, routes render honest empty states without mock data.
 export const Route = createFileRoute("/_authenticated")({
+  staticData: { sitemap: "exclude-subtree" },
   ssr: false,
   beforeLoad: async () => {
     if (!isSupabaseConfigured()) {

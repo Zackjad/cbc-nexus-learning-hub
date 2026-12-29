@@ -4,6 +4,7 @@ import { PageHero, Section } from "@/components/site/PageHero";
 import { features } from "@/lib/site-content";
 
 export const Route = createFileRoute("/features")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "Features — CBC NEXUS" },

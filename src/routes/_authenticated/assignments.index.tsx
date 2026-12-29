@@ -33,6 +33,7 @@ import { myAssignmentsQuery, myClassesQuery, type AssignmentRow } from "@/lib/le
 import { CBC_SUBJECTS } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/_authenticated/assignments/")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Assignments",
