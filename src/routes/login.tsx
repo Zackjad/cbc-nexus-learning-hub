@@ -95,6 +95,12 @@ function Page() {
           Create Account
         </Link>
       </p>
+      <p className="mt-4 text-center text-sm text-muted-foreground">
+        Administrator?{" "}
+        <Link to="/admin-login" className="text-lilac underline-offset-4 hover:underline">
+          Sign in to the Admin Portal
+        </Link>
+      </p>
     </AuthCard>
   );
 }

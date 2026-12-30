@@ -14,7 +14,7 @@ type AuthContextValue = {
   user: AuthUser | null;
   /** True until the first check of the saved session has finished. */
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (email: string, password: string) => Promise<AuthUser>;
   /** Resolves to "confirm-email" when the person must open the emailed link before signing in. */
   register: (input: RegisterInput) => Promise<"signed-in" | "confirm-email">;
   signOut: () => Promise<void>;
@@ -44,8 +44,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [router, queryClient]);
 
   const signIn = useCallback(async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
+    return data.user;
   }, []);
 
   const register = useCallback(async (input: RegisterInput) => {
