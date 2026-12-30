@@ -1,16 +1,30 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
 User-agent: *
-Allow: /
+Disallow: /account
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /analytics
+Disallow: /assessments
+Disallow: /attendance
+Disallow: /assignments
+Disallow: /careers
+Disallow: /classroom
+Disallow: /classes
+Disallow: /dashboard
+Disallow: /exams
+Disallow: /forgot-password
+Disallow: /help
+Disallow: /library
+Disallow: /login
+Disallow: /nexus-ai
+Disallow: /notifications
+Disallow: /offline
+Disallow: /planner
+Disallow: /premium
+Disallow: /register
+Disallow: /reset-password
+Disallow: /results
+Disallow: /teacher
+Disallow: /timetable
+Disallow: /verification
 
 Sitemap: https://cbenexus.lovable.app/sitemap.xml
