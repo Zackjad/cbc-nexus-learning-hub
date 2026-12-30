@@ -26,6 +26,25 @@ const configResultSchema = z.object({
   missingVars: z.array(z.string()),
 });
 
+async function describeFunctionError(
+  error: { context?: unknown; message: string },
+  fallback: string,
+): Promise<string> {
+  if (error.context instanceof Response) {
+    if (error.context.status === 404) {
+      return "The M-Pesa Edge Function is not deployed. Deploy mpesa-stk to this Lovable Cloud project.";
+    }
+    const body = await error.context.clone().json().catch(() => null);
+    if (body && typeof body === "object" && "error" in body && typeof body.error === "string") {
+      return body.error;
+    }
+    if (body && typeof body === "object" && "message" in body && typeof body.message === "string") {
+      return body.message;
+    }
+  }
+  return error.message || fallback;
+}
+
 export type MpesaInitiateResult =
   | {
       ok: true;
@@ -66,7 +85,10 @@ export async function initiateMpesaStkPush({
     return {
       ok: false,
       configured: true,
-      error: "Could not reach the M-Pesa payment service. Please try again.",
+      error: await describeFunctionError(
+        error,
+        "Could not reach the M-Pesa payment service. Please check that mpesa-stk is deployed.",
+      ),
     };
   }
   const parsed = initiateResultSchema.safeParse(result);
