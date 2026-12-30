@@ -40,6 +40,7 @@ import { CBC_SUBJECTS } from "@/lib/platform-queries";
 import { downloadCsv, printReportPdf } from "@/lib/report-export";
 
 export const Route = createFileRoute("/_authenticated/attendance")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Attendance Management",

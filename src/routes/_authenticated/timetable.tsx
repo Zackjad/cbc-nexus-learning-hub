@@ -32,6 +32,7 @@ import { myAssignmentsQuery, myClassesQuery } from "@/lib/learning-queries";
 import { CBC_SUBJECTS } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/_authenticated/timetable")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Timetable & Academic Calendar",

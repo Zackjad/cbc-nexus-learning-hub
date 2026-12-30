@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { features } from "@/lib/site-content";
 
 export const Route = createFileRoute("/resources")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "Resources — CBC NEXUS" },

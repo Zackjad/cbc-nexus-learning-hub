@@ -111,6 +111,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  staticData: { sitemap: false },
   head: () => ({
     // Replace these placeholders with the app's name and description when first building the app.
     // Each content route, / included, must still set its own head(). Never add og:image or
@@ -121,6 +122,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "CBC NEXUS — Learn. Connect. Discover." },
       { name: "description", content: "A digital learning ecosystem for Kenyan students and teachers in Grades 6 to 12, aligned with the CBC curriculum." },
       { name: "author", content: "Daemyn Zaccur" },
+      { name: "google-site-verification", content: "9OleBDSIhXBAFIuchLW5H3VGVDOBFjHxHJrQ2TPgJlg" },
       { property: "og:title", content: "CBC NEXUS — Learn. Connect. Discover." },
       { property: "og:description", content: "A digital learning ecosystem for Kenyan students and teachers in Grades 6 to 12, aligned with the CBC curriculum." },
       { property: "og:type", content: "website" },

@@ -35,6 +35,7 @@ import {
 } from "@/lib/learning-schemas";
 
 export const Route = createFileRoute("/_authenticated/assignments/$assignmentId")({
+  staticData: { sitemap: false },
   head: () => appHead("Assignment", "A CBC NEXUS class assignment."),
   loader: async ({ context, params }) => {
     const a = await context.queryClient.ensureQueryData(assignmentQuery(params.assignmentId));

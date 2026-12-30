@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { isSupabaseConfigured } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/nexus-ai")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "NEXUS AI Study Assistant",

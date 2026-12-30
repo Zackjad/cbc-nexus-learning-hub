@@ -47,6 +47,7 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
+  staticData: { sitemap: false },
   head: () => appHead("Admin Overview", "Platform analytics, moderation, curriculum, and M-Pesa billing."),
   errorComponent: () => <AppError message="We could not load the admin overview." />,
   component: AdminOverview,

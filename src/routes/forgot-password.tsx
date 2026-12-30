@@ -9,6 +9,7 @@ import { describeAuthError } from "@/lib/auth-errors";
 import { fieldErrors, forgotPasswordSchema, type FieldErrors } from "@/lib/auth-schemas";
 
 export const Route = createFileRoute("/forgot-password")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Forgot Password — CBC NEXUS" },

@@ -49,6 +49,7 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/teacher")({
+  staticData: { sitemap: false },
   head: () => appHead("Teacher Dashboard", "Manage CBC classes, submissions, uploads, and class performance."),
   errorComponent: () => <AppError message="We could not load the teacher dashboard." />,
   component: TeacherDashboard,

@@ -24,6 +24,7 @@ import {
 } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/_authenticated/admin/billing")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Subscriptions & Billing",

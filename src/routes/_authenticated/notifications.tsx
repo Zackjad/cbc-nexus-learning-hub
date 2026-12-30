@@ -25,6 +25,7 @@ import {
 } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/_authenticated/notifications")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Notifications & Reminders",

@@ -41,6 +41,7 @@ import { myClassesQuery } from "@/lib/learning-queries";
 import { CBC_SUBJECTS, resourcesQuery } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/_authenticated/classroom")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Digital Classroom & Whiteboard",

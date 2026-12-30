@@ -18,6 +18,7 @@ import { appHead } from "@/lib/app-head";
 import { activityLogsQuery } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/_authenticated/admin/logs")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Activity & Audit Logs",

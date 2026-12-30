@@ -18,6 +18,7 @@ import { myAssignmentsQuery } from "@/lib/learning-queries";
 import type { CbcLevel } from "@/lib/learning-schemas";
 
 export const Route = createFileRoute("/_authenticated/assessments")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Assessments & Results",

@@ -1225,6 +1225,7 @@ export type Database = {
           submitted_at: string
         }[]
       }
+      can_read_classroom_file: { Args: { _name: string }; Returns: boolean }
       can_view_avatar: { Args: { _owner: string }; Returns: boolean }
       class_roster: {
         Args: { _class_id: string }
@@ -1236,6 +1237,7 @@ export type Database = {
           student_id: string
         }[]
       }
+      classroom_file_class_id: { Args: { _name: string }; Returns: string }
       dashboard_summary: { Args: Record<PropertyKey, never>; Returns: Json }
       grade_submission: {
         Args: {

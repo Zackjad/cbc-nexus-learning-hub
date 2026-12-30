@@ -30,6 +30,7 @@ import {
 } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/_authenticated/help")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Help Centre & Support",

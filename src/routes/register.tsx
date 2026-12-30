@@ -23,6 +23,7 @@ import {
 } from "@/lib/auth-schemas";
 
 export const Route = createFileRoute("/register")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Create Account — CBC NEXUS" },

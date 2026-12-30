@@ -44,6 +44,7 @@ import {
 import { downloadCsv, printReportPdf } from "@/lib/report-export";
 
 export const Route = createFileRoute("/_authenticated/analytics")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Advanced Analytics & Reports",

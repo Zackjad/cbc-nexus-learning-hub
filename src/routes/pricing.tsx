@@ -5,6 +5,7 @@ import { PlanCards } from "@/components/site/PlanCards";
 import { paymentMethods } from "@/lib/site-content";
 
 export const Route = createFileRoute("/pricing")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "Pricing — CBC NEXUS" },

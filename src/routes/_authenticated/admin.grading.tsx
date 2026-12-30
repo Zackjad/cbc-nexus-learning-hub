@@ -18,6 +18,7 @@ import {
 import { appHead } from "@/lib/app-head";
 
 export const Route = createFileRoute("/_authenticated/admin/grading")({
+  staticData: { sitemap: false },
   head: () =>
     appHead(
       "Grading Scales & Terms",

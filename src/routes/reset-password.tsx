@@ -10,6 +10,7 @@ import { describeAuthError } from "@/lib/auth-errors";
 import { fieldErrors, resetPasswordSchema, type FieldErrors } from "@/lib/auth-schemas";
 
 export const Route = createFileRoute("/reset-password")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Choose a New Password — CBC NEXUS" },
