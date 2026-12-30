@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { Check, Crown, Receipt, ShieldCheck, Smartphone } from "lucide-react";
@@ -57,6 +57,7 @@ const PREMIUM_FEATURES = [
 function PremiumPage() {
   const { previewMode } = Route.useRouteContext();
   const configured = !previewMode && isSupabaseConfigured();
+  const queryClient = useQueryClient();
 
   const { data: settings = DEFAULT_PLATFORM_SETTINGS } = useQuery({
     ...platformSettingsQuery(),
@@ -69,6 +70,7 @@ function PremiumPage() {
   const { data: mpesaCfg } = useQuery({
     queryKey: ["mpesa-config-status"],
     queryFn: () => getMpesaConfigStatus(),
+    enabled: configured,
   });
 
   const [phone, setPhone] = useState("");
@@ -86,7 +88,7 @@ function PremiumPage() {
     try {
       const idempotencyKey = crypto.randomUUID();
       const res = await initiateMpesaStkPush({
-        data: { phoneNumber: phone, amountKsh: price, durationDays, idempotencyKey },
+        data: { phoneNumber: phone, idempotencyKey },
       });
       if (!res.ok) {
         setStatusMessage(res.error);
@@ -97,7 +99,7 @@ function PremiumPage() {
       setStatusMessage(res.customerMessage);
       toast.success("M-Pesa prompt sent. Enter your PIN on your phone.");
     } catch {
-      const msg = "Enter a valid Kenyan M-Pesa phone number (e.g. 0712345678).";
+      const msg = "Could not start the M-Pesa payment. Please check the number and try again.";
       setStatusMessage(msg);
       toast.error(msg);
     } finally {
@@ -116,8 +118,9 @@ function PremiumPage() {
       }
       setStatusMessage(`${res.status.toUpperCase()}: ${res.resultDesc}`);
       if (res.status === "success") {
-        toast.success("Payment verified on the backend.");
+        toast.success("Payment confirmed. Premium access is active.");
         setPendingCheckoutId(null);
+        await queryClient.invalidateQueries({ queryKey: ["mpesa-transactions"] });
       } else if (res.status === "pending") {
         toast.info("Still waiting for M-Pesa confirmation.");
       } else {
@@ -198,7 +201,7 @@ function PremiumPage() {
               <p className="text-xs text-amber-accent">
                 Server setup required for live M-Pesa STK Push: add{" "}
                 <span className="font-mono">{mpesaCfg.missingVars.join(", ")}</span> in Settings &gt; Secrets.
-                Payments are never simulated or auto-activated.
+                Payments are never simulated or activated without a confirmed Daraja callback.
               </p>
             ) : null}
 
