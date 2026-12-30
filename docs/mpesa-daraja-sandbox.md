@@ -24,13 +24,13 @@ Functions by the project runtime. Keep the service role key server-side.
 
 ## Deploy and test
 
-The GitHub Actions workflow deploys both functions on pushes to `main` that
-change `supabase/functions/**` or `supabase/config.toml`. To enable it, add a
-GitHub Actions repository secret named `SUPABASE_ACCESS_TOKEN` containing a
-Supabase Personal Access Token. Do not put this token in source or paste it in
-chat. You can also run the workflow manually from the repository's Actions tab.
+In the Lovable project chat, ask Lovable to deploy `mpesa-stk` and
+`mpesa-callback` to this project's built-in backend. You can inspect their
+deployment status under **More → Database → Manage → Edge functions**. The STK
+function requires an authenticated user; the callback is public to Daraja but
+rejects requests without the callback token.
 
-The STK function requires an authenticated user; the callback is public to
-Daraja but rejects requests without the callback token. Use Daraja sandbox test
-credentials and a sandbox test phone number. Check the Premium page's payment
-history and the user's premium membership after the callback completes.
+After adding or changing secrets in **More → Secrets**, publish the app so the
+secrets apply to the live version. Then use Daraja sandbox credentials and a
+sandbox test phone number. Check the Premium page's payment history and the
+user's premium membership after the callback completes.
