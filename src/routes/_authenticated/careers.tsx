@@ -1,12 +1,31 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Briefcase, Compass, GraduationCap, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  Briefcase,
+  Cpu,
+  GraduationCap,
+  Palette,
+  Scale,
+  Search,
+  Sparkles,
+  type LucideIcon,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { AppPage, EmptyState, Panel } from "@/components/app/parts";
+import { AppPage, Panel } from "@/components/app/parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { appHead } from "@/lib/app-head";
+import {
+  CAREER_PATHWAYS,
+  CAREER_TRACKS,
+  MANDATORY_CORE_SUBJECTS,
+  type CareerTrack,
+  type SeniorPathwayName,
+} from "@/lib/career-pathways";
 import { careerPathwaysQuery, type CareerPathway } from "@/lib/platform-queries";
 import { cn } from "@/lib/utils";
 
@@ -15,56 +34,113 @@ export const Route = createFileRoute("/_authenticated/careers")({
   head: () =>
     appHead(
       "Career & Pathway Guidance",
-      "Explore Kenyan CBC Senior School pathways, subject combinations, and career routes.",
+      "Explore Kenyan CBC Senior School pathways, subject combinations, careers, and university or TVET courses.",
     ),
   component: CareersPage,
 });
 
-const PATHWAYS: Array<{
-  key: "all" | CareerPathway["pathway_name"];
-  label: string;
-  focus: string;
-  accent: string;
-}> = [
-  {
-    key: "all",
-    label: "All Pathways",
-    focus: "Compare STEM, Social Sciences, and Arts & Sports Science.",
-    accent: "text-foreground",
+type PathwayFilter = "all" | SeniorPathwayName;
+
+const PATHWAY_TONES: Record<
+  SeniorPathwayName,
+  { icon: LucideIcon; text: string; border: string; surface: string }
+> = {
+  STEM: {
+    icon: Cpu,
+    text: "text-cyan-accent",
+    border: "border-cyan-accent/35",
+    surface: "bg-cyan-accent/10",
   },
-  {
-    key: "STEM",
-    label: "STEM",
-    focus: "Pure Sciences, Applied Sciences, Technical Studies, and Engineering.",
-    accent: "text-cyan-accent",
+  "Social Sciences": {
+    icon: Scale,
+    text: "text-lilac",
+    border: "border-lilac/35",
+    surface: "bg-lilac/10",
   },
-  {
-    key: "Social Sciences",
-    label: "Social Sciences",
-    focus: "Languages & Literature, Humanities, Business, and Law.",
-    accent: "text-lilac",
+  "Arts and Sports Science": {
+    icon: Palette,
+    text: "text-amber-accent",
+    border: "border-amber-accent/35",
+    surface: "bg-amber-accent/10",
   },
-  {
-    key: "Arts and Sports Science",
-    label: "Arts and Sports Science",
-    focus: "Performing Arts, Visual Arts, Media, and Sports Science.",
-    accent: "text-amber-accent",
-  },
+};
+
+const FILTERS: { value: PathwayFilter; label: string }[] = [
+  { value: "all", label: "All Pathways" },
+  ...CAREER_PATHWAYS.map((pathway) => ({
+    value: pathway.name,
+    label: pathway.name,
+  })),
 ];
 
-function CareersPage() {
-  const [selectedPathway, setSelectedPathway] = useState<"all" | CareerPathway["pathway_name"]>("all");
-  const { data: pathways = [], isLoading } = useQuery(careerPathwaysQuery());
+const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-  const filtered = useMemo(() => {
-    if (selectedPathway === "all") return pathways;
-    return pathways.filter((p) => p.pathway_name === selectedPathway);
-  }, [pathways, selectedPathway]);
+function trackMatches(track: CareerTrack, query: string) {
+  if (!query) return true;
+  return normalize(
+    [
+      track.pathway,
+      track.name,
+      ...track.subjectCombinations,
+      ...track.careers,
+      ...track.courses,
+    ].join(" "),
+  ).includes(query);
+}
+
+function profileMatches(profile: CareerPathway, query: string) {
+  if (!query) return true;
+  return normalize(
+    [
+      profile.pathway_name,
+      profile.career_title,
+      profile.summary,
+      ...profile.required_subjects,
+      ...profile.key_skills,
+      profile.training_routes ?? "",
+    ].join(" "),
+  ).includes(query);
+}
+
+function CareersPage() {
+  const [selectedPathway, setSelectedPathway] = useState<PathwayFilter>("all");
+  const [selectedTrackId, setSelectedTrackId] = useState(CAREER_TRACKS[0]!.id);
+  const [search, setSearch] = useState("");
+  const { data: publishedProfiles = [], isLoading } = useQuery(careerPathwaysQuery());
+  const query = normalize(search);
+
+  const filteredTracks = useMemo(
+    () =>
+      CAREER_TRACKS.filter(
+        (track) =>
+          (selectedPathway === "all" || track.pathway === selectedPathway) &&
+          trackMatches(track, query),
+      ),
+    [query, selectedPathway],
+  );
+  const selectedTrack =
+    filteredTracks.find((track) => track.id === selectedTrackId) ?? filteredTracks[0] ?? null;
+
+  const knownCareers = useMemo(
+    () => new Set(CAREER_TRACKS.flatMap((track) => track.careers.map(normalize))),
+    [],
+  );
+  const filteredPublishedProfiles = useMemo(
+    () =>
+      publishedProfiles.filter(
+        (profile) =>
+          !knownCareers.has(normalize(profile.career_title)) &&
+          (selectedPathway === "all" || profile.pathway_name === selectedPathway) &&
+          profileMatches(profile, query),
+      ),
+    [knownCareers, publishedProfiles, query, selectedPathway],
+  );
 
   return (
     <AppPage
       title="Career & Pathway Guidance"
-      intro="Map your CBC Senior School pathway (Grades 10–12) to subjects, skills, and future training routes."
+      intro="Explore Kenya’s CBC Senior School pathways, subject combinations, and future training routes for Grades 10–12."
+      maxWidth="max-w-[1600px]"
       action={
         <Button asChild variant="hero" size="sm">
           <Link to="/nexus-ai">
@@ -73,115 +149,301 @@ function CareersPage() {
         </Button>
       }
     >
+      <div className="grid gap-3 rounded-2xl border border-border bg-card/70 p-4 sm:grid-cols-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Education level
+          </p>
+          <p className="mt-1 text-sm font-medium">Senior School · Grades 10–12</p>
+        </div>
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Structure
+          </p>
+          <p className="mt-1 text-sm font-medium">3 core pathways · 7 specialized tracks</p>
+        </div>
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Grade 12 assessment
+          </p>
+          <p className="mt-1 text-sm font-medium">60% school-based · 40% national</p>
+        </div>
+        <div className="border-t border-border/80 pt-3 sm:col-span-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Mandatory core subjects · all pathways
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {MANDATORY_CORE_SUBJECTS.map((subject) => (
+              <Badge key={subject} variant="outline" className="bg-background/50 font-normal">
+                {subject}
+              </Badge>
+            ))}
+          </div>
+        </div>
+      </div>
+
       <div className="grid gap-4 md:grid-cols-3">
-        {PATHWAYS.filter((p) => p.key !== "all").map((p) => {
-          const count = pathways.filter((row) => row.pathway_name === p.key).length;
-          const active = selectedPathway === p.key;
+        {CAREER_PATHWAYS.map((pathway) => {
+          const tone = PATHWAY_TONES[pathway.name];
+          const Icon = tone.icon;
+          const count = CAREER_TRACKS.filter((track) => track.pathway === pathway.name).length;
+          const active = selectedPathway === pathway.name;
+
           return (
             <button
-              key={p.key}
+              key={pathway.name}
               type="button"
-              onClick={() => setSelectedPathway(active ? "all" : p.key)}
+              aria-pressed={active}
+              onClick={() => setSelectedPathway(active ? "all" : pathway.name)}
               className={cn(
-                "rounded-2xl border bg-gradient-panel p-5 text-left transition-all hover:border-primary/40",
-                active ? "border-primary/60 shadow-glow" : "border-border",
+                "rounded-2xl border p-5 text-left transition-all hover:-translate-y-0.5",
+                tone.border,
+                tone.surface,
+                active ? "shadow-glow" : "hover:shadow-card",
               )}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className={cn("font-display text-lg font-semibold", p.accent)}>{p.label}</span>
-                <Badge variant="secondary" className="tabular-nums">
-                  {count} {count === 1 ? "route" : "routes"}
+                <span className="flex items-center gap-2">
+                  <Icon className={cn("size-5", tone.text)} aria-hidden />
+                  <span className={cn("font-display text-lg font-semibold", tone.text)}>
+                    {pathway.name}
+                  </span>
+                </span>
+                <Badge variant="secondary" className="shrink-0 tabular-nums">
+                  {count} {count === 1 ? "track" : "tracks"}
                 </Badge>
               </div>
-              <p className="mt-2 text-sm text-muted-foreground">{p.focus}</p>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                {pathway.description}
+              </p>
             </button>
           );
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {PATHWAYS.map((p) => (
-          <Button
-            key={p.key}
-            size="sm"
-            variant={selectedPathway === p.key ? "hero" : "outline"}
-            onClick={() => setSelectedPathway(p.key)}
-          >
-            {p.label}
-          </Button>
-        ))}
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div role="group" aria-label="Filter by pathway" className="flex flex-wrap gap-2">
+          {FILTERS.map((filter) => (
+            <Button
+              key={filter.value}
+              type="button"
+              size="sm"
+              variant={selectedPathway === filter.value ? "hero" : "outline"}
+              className="rounded-full"
+              aria-pressed={selectedPathway === filter.value}
+              onClick={() => setSelectedPathway(filter.value)}
+            >
+              {filter.label}
+            </Button>
+          ))}
+        </div>
+        <div className="relative w-full xl:max-w-xs">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search careers or subjects…"
+            aria-label="Search careers, subject combinations, or courses"
+            className="rounded-xl bg-card/80 pl-9"
+          />
+        </div>
       </div>
 
-      <Panel
-        title="Pathway & Career Directory"
-        intro="Published career profiles linked to Kenyan CBC subject combinations."
-      >
-        {isLoading ? (
-          <p className="py-6 text-sm text-muted-foreground">Loading career pathways…</p>
-        ) : filtered.length === 0 ? (
-          <EmptyState
-            icon={Compass}
-            title="No career pathways published yet"
-            description="Once your administrator populates career_pathways in Supabase, subject-to-career mappings will appear here automatically. You can also explore pathway questions right now with NEXUS AI."
-            action={
-              <Button asChild variant="outline" size="sm">
-                <Link to="/nexus-ai">Explore pathways with NEXUS AI</Link>
-              </Button>
-            }
-          />
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {filtered.map((item) => (
-              <article
-                key={item.id}
-                className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-background/50 p-5"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-3">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_21rem]">
+        <Panel
+          title="Pathway & Career Directory"
+          intro="Explore the seven tracks, their subject combinations, career opportunities, and related courses."
+          className="min-w-0"
+        >
+          {filteredTracks.length > 0 ? (
+            <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+              {filteredTracks.map((track) => {
+                const tone = PATHWAY_TONES[track.pathway];
+                const selected = selectedTrack?.id === track.id;
+
+                return (
+                  <button
+                    key={track.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setSelectedTrackId(track.id)}
+                    className={cn(
+                      "flex min-w-0 flex-col rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40",
+                      selected
+                        ? "border-accent-strong/70 bg-primary/10 shadow-glow"
+                        : "border-border bg-background/45",
+                    )}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Badge variant="outline" className={cn(tone.border, tone.text)}>
+                        {track.pathway}
+                      </Badge>
+                      <span className="text-[11px] text-muted-foreground">
+                        {track.subjectCombinations.length} combinations
+                      </span>
+                    </div>
+                    <h3 className="mt-3 font-display text-base font-semibold">{track.name}</h3>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {track.subjectCombinations[0]?.split(", ").map((subject) => (
+                        <Badge
+                          key={subject}
+                          variant="secondary"
+                          className="max-w-full truncate font-normal"
+                        >
+                          {subject}
+                        </Badge>
+                      ))}
+                    </div>
+                    <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                      {track.careers.slice(0, 3).join(" · ")}
+                    </p>
+                    <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-cyan-accent">
+                      View full route <ArrowRight className="size-3.5" aria-hidden />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-border bg-background/40 px-4 py-8 text-center">
+              <Search className="mx-auto size-6 text-muted-foreground" aria-hidden />
+              <p className="mt-2 text-sm font-medium">No matching pathways found</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Try another subject, career, course, or pathway.
+              </p>
+            </div>
+          )}
+
+          {filteredPublishedProfiles.length > 0 ? (
+            <div className="mt-5 border-t border-border/80 pt-4">
+              <h3 className="mb-3 text-sm font-semibold">Additional published career profiles</h3>
+              <div className="grid gap-3 md:grid-cols-2">
+                {filteredPublishedProfiles.map((profile) => (
+                  <article
+                    key={profile.id}
+                    className="rounded-xl border border-border bg-background/45 p-4"
+                  >
                     <Badge variant="outline" className="border-primary/40 text-lilac">
-                      {item.pathway_name}
+                      {profile.pathway_name}
                     </Badge>
-                    <Briefcase className="size-4 text-muted-foreground" />
-                  </div>
-                  <h3 className="mt-3 font-display text-lg font-semibold">{item.career_title}</h3>
-                  <p className="mt-1.5 text-sm text-muted-foreground">{item.summary}</p>
-
-                  {item.required_subjects.length > 0 ? (
-                    <div className="mt-4">
-                      <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                        Recommended subjects
+                    <h4 className="mt-2 font-semibold">{profile.career_title}</h4>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      {profile.summary}
+                    </p>
+                    {profile.required_subjects.length > 0 ? (
+                      <p className="mt-2 text-xs text-foreground/80">
+                        Subjects: {profile.required_subjects.join(" · ")}
                       </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {item.required_subjects.map((sub) => (
-                          <Badge key={sub} variant="secondary" className="font-normal">
-                            {sub}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {item.key_skills.length > 0 ? (
-                    <div className="mt-3">
-                      <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                        Key competencies
+                    ) : null}
+                    {profile.training_routes ? (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Courses: {profile.training_routes}
                       </p>
-                      <p className="mt-1 text-sm text-foreground/90">{item.key_skills.join(" · ")}</p>
-                    </div>
-                  ) : null}
+                    ) : null}
+                  </article>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {isLoading ? (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Checking for additional published career profiles…
+            </p>
+          ) : null}
+        </Panel>
+
+        <aside
+          aria-label="Selected career pathway details"
+          className="rounded-2xl border border-border bg-card/90 p-5 shadow-card xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto"
+        >
+          {selectedTrack ? (
+            <>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className={cn("text-xs font-medium", PATHWAY_TONES[selectedTrack.pathway].text)}>
+                    {selectedTrack.pathway}
+                  </p>
+                  <h2 className="mt-1 text-lg font-semibold leading-snug">{selectedTrack.name}</h2>
                 </div>
+                <BookOpen
+                  className={cn("mt-1 size-5 shrink-0", PATHWAY_TONES[selectedTrack.pathway].text)}
+                  aria-hidden
+                />
+              </div>
 
-                {item.training_routes ? (
-                  <div className="flex items-start gap-2 rounded-xl border border-border/70 bg-card/60 px-3 py-2 text-xs text-muted-foreground">
-                    <GraduationCap className="mt-0.5 size-4 shrink-0 text-cyan-accent" />
-                    <span>{item.training_routes}</span>
-                  </div>
-                ) : null}
-              </article>
-            ))}
-          </div>
-        )}
-      </Panel>
+              <section className="mt-5">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Recommended subject combinations
+                </h3>
+                <ol className="mt-2 grid gap-2">
+                  {selectedTrack.subjectCombinations.map((combination, index) => (
+                    <li
+                      key={combination}
+                      className="flex gap-2 rounded-lg border border-border/70 bg-background/45 px-3 py-2 text-xs leading-relaxed"
+                    >
+                      <span className="shrink-0 font-semibold text-lilac">{index + 1}.</span>
+                      <span>{combination}</span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+
+              <section className="mt-5">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Career opportunities
+                </h3>
+                <ul className="mt-2 grid gap-2">
+                  {selectedTrack.careers.map((career) => (
+                    <li key={career} className="flex items-start gap-2 text-sm">
+                      <Briefcase
+                        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                        aria-hidden
+                      />
+                      <span>{career}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              <section className="mt-5">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Related university / TVET courses
+                </h3>
+                <ul className="mt-2 grid gap-2">
+                  {selectedTrack.courses.map((course) => (
+                    <li key={course} className="flex items-start gap-2 text-sm">
+                      <GraduationCap
+                        className="mt-0.5 size-4 shrink-0 text-cyan-accent"
+                        aria-hidden
+                      />
+                      <span>{course}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">
+                Course names and entry requirements can change. Confirm current requirements with
+                the relevant university or TVET institution.
+              </p>
+              <Button asChild variant="hero" className="mt-5 w-full">
+                <Link to="/nexus-ai">
+                  <Sparkles className="mr-1.5 size-4" />
+                  Ask NEXUS AI about this pathway
+                </Link>
+              </Button>
+            </>
+          ) : (
+            <div className="py-8 text-center">
+              <BookOpen className="mx-auto size-6 text-muted-foreground" aria-hidden />
+              <p className="mt-2 text-sm font-medium">Select a pathway to see details</p>
+            </div>
+          )}
+        </aside>
+      </div>
     </AppPage>
   );
 }
