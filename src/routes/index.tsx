@@ -108,10 +108,9 @@ function HeroAnimation() {
   return (
     <video
       ref={videoRef}
-      aria-label="CBC NEXUS classroom animation"
+      aria-label="CBC NEXUS logo animation"
       className={heroMediaClassName}
       autoPlay
-      controls
       loop
       muted
       onError={() => setPlaybackFailed(true)}
