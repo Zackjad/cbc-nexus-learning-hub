@@ -1,5 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Download, MessageSquare, Plus, Search, Trash2 } from "lucide-react";
+import {
+  BookOpen,
+  Brain,
+  Download,
+  MessageSquare,
+  Plus,
+  Search,
+  Settings,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -7,7 +17,7 @@ import {
   NexusAiWidget,
   type NexusConversationThread,
 } from "@/components/app/NexusAiWidget";
-import { AppPage, Panel } from "@/components/app/parts";
+import { AppPage } from "@/components/app/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -185,235 +195,274 @@ function NexusAiPage() {
   const availableModes = NEXUS_AI_MODES.filter((aiMode) =>
     workspace === "teacher" ? aiMode.startsWith("teacher_") : !aiMode.startsWith("teacher_"),
   );
+  const modelLabel =
+    modelChoice === "auto"
+      ? "Auto (Best Fit)"
+      : modelChoice === "gemini-helium"
+        ? "Gemini Helium"
+        : "Gemini 3.1 Flash-Lite";
 
   return (
     <AppPage
       title="NEXUS AI Study Assistant"
       intro="Multi-turn Gemini chatbot with persistent conversation history, selectable tutor roles, and automatic routing between Gemini Helium and Gemini 3.1 Flash-Lite."
+      maxWidth="max-w-[1600px]"
       action={
-        <Button type="button" onClick={handleNewChat} className="rounded-xl bg-gradient-brand shadow-glow">
-          <Plus className="mr-1.5 size-4" /> New Chat
-        </Button>
+        <div className="flex flex-wrap gap-2 sm:justify-end">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/80 px-3 py-1.5 text-xs text-muted-foreground">
+            <Sparkles className="size-3.5 text-lilac" aria-hidden /> Model: {modelLabel}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/80 px-3 py-1.5 text-xs text-muted-foreground">
+            <BookOpen className="size-3.5 text-lilac" aria-hidden /> CBC Grade {grade} · {subject}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/80 px-3 py-1.5 text-xs text-muted-foreground">
+            <Brain className="size-3.5 text-lilac" aria-hidden /> {activeRoleMeta?.label ?? "CBC Study Tutor"}
+          </span>
+        </div>
       }
     >
-      <Panel>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-7">
-          <div className="grid gap-1.5">
-            <Label htmlFor="ai-workspace">AI Workspace</Label>
-            <Select
-              value={workspace}
-              onValueChange={(value) => {
-                const nextWorkspace = value as typeof workspace;
-                setWorkspace(nextWorkspace);
-                setMode(nextWorkspace === "teacher" ? "teacher_lesson_plan" : "chat");
-              }}
-            >
-              <SelectTrigger id="ai-workspace" className="rounded-xl bg-background/60">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="student">Student Study Tools</SelectItem>
-                <SelectItem value="teacher">Teacher Workspace</SelectItem>
-              </SelectContent>
-            </Select>
+      <div className="grid items-start gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <aside className="min-w-0 rounded-2xl border border-border bg-card/90 p-4 shadow-card lg:h-[42rem] lg:overflow-y-auto">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-brand shadow-glow">
+              <Brain className="size-5 text-white" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <h2 className="font-semibold">NEXUS AI</h2>
+              <p className="text-xs text-muted-foreground">Study Assistant</p>
+            </div>
           </div>
 
-          <div className="grid gap-1.5">
-            <Label htmlFor="ai-grade">CBC Grade Level</Label>
-            <Select value={grade} onValueChange={setGrade}>
-              <SelectTrigger id="ai-grade" className="rounded-xl bg-background/60">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {GRADES.map((g) => (
-                  <SelectItem key={g} value={String(g)}>
-                    Grade {g}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <Button
+            type="button"
+            onClick={handleNewChat}
+            className="mt-5 w-full rounded-xl bg-gradient-brand shadow-glow"
+          >
+            <Plus className="mr-1.5 size-4" /> New Chat
+          </Button>
+
+          <div className="mt-6 flex items-center justify-between border-t border-border/80 pt-4">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Study Configuration
+            </h3>
+            <Settings className="size-4 text-muted-foreground" aria-hidden />
           </div>
 
-          <div className="grid gap-1.5">
-            <Label htmlFor="ai-subject">Subject</Label>
-            <Select value={subject} onValueChange={setSubject}>
-              <SelectTrigger id="ai-subject" className="rounded-xl bg-background/60">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CBC_SUBJECTS.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {s}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="mt-3 grid gap-3">
+            <div className="grid gap-1">
+              <Label htmlFor="ai-workspace" className="text-xs text-muted-foreground">AI Workspace</Label>
+              <Select
+                value={workspace}
+                onValueChange={(value) => {
+                  const nextWorkspace = value as typeof workspace;
+                  setWorkspace(nextWorkspace);
+                  setMode(nextWorkspace === "teacher" ? "teacher_lesson_plan" : "chat");
+                }}
+              >
+                <SelectTrigger id="ai-workspace" className="h-9 rounded-lg bg-background/60 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="student">Student Study Tools</SelectItem>
+                  <SelectItem value="teacher">Teacher Workspace</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid gap-1">
+              <Label htmlFor="ai-grade" className="text-xs text-muted-foreground">CBC Grade Level</Label>
+              <Select value={grade} onValueChange={setGrade}>
+                <SelectTrigger id="ai-grade" className="h-9 rounded-lg bg-background/60 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {GRADES.map((g) => (
+                    <SelectItem key={g} value={String(g)}>
+                      Grade {g}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid gap-1">
+              <Label htmlFor="ai-subject" className="text-xs text-muted-foreground">Subject</Label>
+              <Select value={subject} onValueChange={setSubject}>
+                <SelectTrigger id="ai-subject" className="h-9 rounded-lg bg-background/60 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CBC_SUBJECTS.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid gap-1">
+              <Label htmlFor="ai-role" className="text-xs text-muted-foreground">Chatbot Role</Label>
+              <Select value={role} onValueChange={(value) => setRole(value as NexusRoleId)}>
+                <SelectTrigger id="ai-role" className="h-9 rounded-lg bg-background/60 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {NEXUS_ROLES.map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid gap-1">
+              <Label htmlFor="ai-mode" className="text-xs text-muted-foreground">Task Mode</Label>
+              <Select value={mode} onValueChange={(value) => setMode(value as NexusAiRequest["mode"])}>
+                <SelectTrigger id="ai-mode" className="h-9 rounded-lg bg-background/60 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableModes.map((aiMode) => (
+                    <SelectItem key={aiMode} value={aiMode}>
+                      {aiMode
+                        .replace(/^teacher_/, "Teacher · ")
+                        .replace(/_/g, " ")
+                        .replace(/\b\w/g, (letter) => letter.toUpperCase())}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid gap-1">
+              <Label htmlFor="ai-difficulty" className="text-xs text-muted-foreground">Difficulty</Label>
+              <Select
+                value={difficulty}
+                onValueChange={(value) => setDifficulty(value as typeof difficulty)}
+              >
+                <SelectTrigger id="ai-difficulty" className="h-9 rounded-lg bg-background/60 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="easy">Foundational</SelectItem>
+                  <SelectItem value="medium">On level</SelectItem>
+                  <SelectItem value="hard">Challenge</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid gap-1">
+              <Label htmlFor="ai-model" className="text-xs text-muted-foreground">Gemini Model</Label>
+              <Select
+                value={modelChoice}
+                onValueChange={(value) => setModelChoice(value as NexusModelChoice)}
+              >
+                <SelectTrigger id="ai-model" className="h-9 rounded-lg bg-background/60 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">Auto (Best Fit)</SelectItem>
+                  <SelectItem value="gemini-helium">Gemini Helium (Reasoning)</SelectItem>
+                  <SelectItem value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite (Fast)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
-          <div className="grid gap-1.5">
-            <Label htmlFor="ai-role">Chatbot Role</Label>
-            <Select value={role} onValueChange={(v) => setRole(v as NexusRoleId)}>
-              <SelectTrigger id="ai-role" className="rounded-xl bg-background/60">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {NEXUS_ROLES.map((r) => (
-                  <SelectItem key={r.id} value={r.id}>
-                    {r.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="grid gap-1.5">
-            <Label htmlFor="ai-mode">Task Mode</Label>
-            <Select value={mode} onValueChange={(v) => setMode(v as NexusAiRequest["mode"])}>
-              <SelectTrigger id="ai-mode" className="rounded-xl bg-background/60">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {availableModes.map((aiMode) => (
-                  <SelectItem key={aiMode} value={aiMode}>
-                    {aiMode
-                      .replace(/^teacher_/, "Teacher · ")
-                      .replace(/_/g, " ")
-                      .replace(/\b\w/g, (letter) => letter.toUpperCase())}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="grid gap-1.5">
-            <Label htmlFor="ai-difficulty">Difficulty</Label>
-            <Select
-              value={difficulty}
-              onValueChange={(value) => setDifficulty(value as typeof difficulty)}
-            >
-              <SelectTrigger id="ai-difficulty" className="rounded-xl bg-background/60">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="easy">Foundational</SelectItem>
-                <SelectItem value="medium">On level</SelectItem>
-                <SelectItem value="hard">Challenge</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="grid gap-1.5">
-            <Label htmlFor="ai-model">Gemini Model</Label>
-            <Select
-              value={modelChoice}
-              onValueChange={(v) => setModelChoice(v as NexusModelChoice)}
-            >
-              <SelectTrigger id="ai-model" className="rounded-xl bg-background/60">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="auto">Auto (Best Fit)</SelectItem>
-                <SelectItem value="gemini-helium">Gemini Helium (Reasoning)</SelectItem>
-                <SelectItem value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite (Fast)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <p className="mt-3 text-xs text-muted-foreground">
-          {activeRoleMeta?.description}{" "}
-          <span className="text-muted-foreground/80">
-            (Auto uses Gemini Helium for tutoring and deeper reasoning, and Gemini 3.1 Flash-Lite
-            for fast summaries and quick recall through Lovable&apos;s AI Gateway.)
-          </span>
-        </p>
-        {mode.startsWith("teacher_") ? (
-          <p className="mt-2 text-xs text-amber-200">
-            Teacher tools require an approved teacher verification. Generated material is a draft
-            and must be reviewed before use.
+          <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+            {activeRoleMeta?.description} Auto selects the best model for each task.
           </p>
-        ) : null}
+          {mode.startsWith("teacher_") ? (
+            <p className="mt-2 rounded-lg border border-amber-accent/30 bg-amber-accent/10 p-2 text-[11px] leading-relaxed text-amber-200">
+              Teacher tools require approved verification. Review generated drafts before use.
+            </p>
+          ) : null}
 
-        {role === "custom" ? (
-          <div className="mt-4 grid gap-1.5">
-            <Label htmlFor="ai-custom-instruction">Custom System Instruction</Label>
-            <Textarea
-              id="ai-custom-instruction"
-              rows={2}
-              value={customInstruction}
-              onChange={(e) => setCustomInstruction(e.target.value)}
-              placeholder="e.g. You are a Kiswahili debate coach. Correct grammar gently and ask one follow-up question in Kiswahili."
-              className="rounded-xl bg-background/60 text-sm"
-            />
-          </div>
-        ) : null}
-      </Panel>
+          {role === "custom" ? (
+            <div className="mt-3 grid gap-1.5">
+              <Label htmlFor="ai-custom-instruction" className="text-xs text-muted-foreground">
+                Custom System Instruction
+              </Label>
+              <Textarea
+                id="ai-custom-instruction"
+                rows={3}
+                value={customInstruction}
+                onChange={(event) => setCustomInstruction(event.target.value)}
+                placeholder="Describe the tutor role and how it should help."
+                className="rounded-lg bg-background/60 text-xs"
+              />
+            </div>
+          ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
-        <Panel
-          title="Conversation History"
-          className="h-fit"
-          action={
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              aria-label="Export current conversation"
-              onClick={() => exportThread(activeThread)}
-            >
-              <Download className="mr-1.5 size-3.5" /> Export
-            </Button>
-          }
-        >
-          <div className="relative mb-3">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={historySearch}
-              onChange={(event) => setHistorySearch(event.target.value)}
-              placeholder="Search conversations"
-              aria-label="Search conversations"
-              className="rounded-xl bg-background/60 pl-9"
-            />
-          </div>
-          <ul className="grid max-h-[34rem] gap-1.5 overflow-y-auto pr-1">
-            {!hydrated ? (
-              <li className="rounded-xl border border-border/70 bg-background/40 p-3 text-xs text-muted-foreground">
-                Loading saved conversations…
-              </li>
-            ) : null}
-            {visibleThreads.map((t) => {
-              const isActive = t.id === activeThread.id;
-              return (
-                <li
-                  key={t.id}
-                  className={cn(
-                    "group flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition-colors",
-                    isActive
-                      ? "border-accent-strong/60 bg-primary/15 text-foreground"
-                      : "border-transparent bg-background/40 text-muted-foreground hover:border-border hover:text-foreground",
-                  )}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setActiveId(t.id)}
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                  >
-                    <MessageSquare className="size-3.5 shrink-0" aria-hidden />
-                    <span className="truncate font-medium">{t.title || "New study chat"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${t.title}`}
-                    onClick={() => void handleDeleteThread(t.id)}
-                    className="shrink-0 rounded p-1 text-muted-foreground opacity-70 hover:bg-destructive/15 hover:text-destructive hover:opacity-100"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
+          <div className="mt-5 border-t border-border/80 pt-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold">Recent Chats</h3>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label="Export current conversation"
+                title="Export current conversation"
+                onClick={() => exportThread(activeThread)}
+                className="size-8 text-muted-foreground"
+              >
+                <Download className="size-4" />
+              </Button>
+            </div>
+            <div className="relative mb-3">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={historySearch}
+                onChange={(event) => setHistorySearch(event.target.value)}
+                placeholder="Search conversations"
+                aria-label="Search conversations"
+                className="h-9 rounded-lg bg-background/60 pl-9 text-xs"
+              />
+            </div>
+            <ul className="grid max-h-56 gap-1.5 overflow-y-auto pr-1">
+              {!hydrated ? (
+                <li className="rounded-lg border border-border/70 bg-background/40 p-3 text-xs text-muted-foreground">
+                  Loading saved conversations…
                 </li>
-              );
-            })}
-          </ul>
-        </Panel>
+              ) : null}
+              {visibleThreads.map((threadToShow) => {
+                const isActive = threadToShow.id === activeThread.id;
+                return (
+                  <li
+                    key={threadToShow.id}
+                    className={cn(
+                      "group flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors",
+                      isActive
+                        ? "border-accent-strong/60 bg-primary/15 text-foreground"
+                        : "border-transparent text-muted-foreground hover:border-border hover:bg-background/40 hover:text-foreground",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setActiveId(threadToShow.id)}
+                      className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                    >
+                      <MessageSquare className="size-3.5 shrink-0" aria-hidden />
+                      <span className="truncate font-medium">
+                        {threadToShow.title || "New study chat"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${threadToShow.title}`}
+                      onClick={() => void handleDeleteThread(threadToShow.id)}
+                      className="shrink-0 rounded p-1 text-muted-foreground opacity-70 hover:bg-destructive/15 hover:text-destructive hover:opacity-100"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </aside>
 
         <NexusAiWidget
           grade={Number(grade)}
@@ -424,6 +473,7 @@ function NexusAiPage() {
           customSystemInstruction={customInstruction}
           modelChoice={modelChoice}
           compact={false}
+          showHeader={false}
           thread={activeThread}
           onThreadChange={handleThreadChange}
           onNewChat={handleNewChat}

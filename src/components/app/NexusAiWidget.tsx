@@ -28,9 +28,13 @@ import {
 } from "@/lib/nexus-ai.functions";
 import { cn } from "@/lib/utils";
 import {
+  BookOpen,
   Brain,
+  Calculator,
   Check,
+  ClipboardList,
   Copy,
+  Layers,
   MessageSquarePlus,
   Mic,
   Paperclip,
@@ -40,6 +44,7 @@ import {
   Trash2,
   Volume2,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 export type NexusChatMessage = {
   id: string;
@@ -61,29 +66,34 @@ export type NexusConversationThread = {
 };
 
 const QUICK_ACTIONS: {
+  icon: LucideIcon;
   label: string;
   mode: NexusAiMode;
   prompt: (subject: string, grade: number) => string;
 }[] = [
   {
+    icon: BookOpen,
     label: "Summarize Chapter",
     mode: "summarize",
     prompt: (subject, grade) =>
       `Summarize the core strands and key outcomes for Grade ${grade} ${subject}.`,
   },
   {
+    icon: ClipboardList,
     label: "Practice Quiz",
     mode: "practice_quiz",
     prompt: (subject, grade) =>
       `Give me 5 practice questions for Grade ${grade} ${subject} with an answer key.`,
   },
   {
+    icon: Calculator,
     label: "Solve Equation",
     mode: "solve_equation",
     prompt: () =>
       "Explain step-by-step how to solve F = m * a for acceleration when F = 20 N and m = 4 kg.",
   },
   {
+    icon: Layers,
     label: "Quick Flashcards",
     mode: "flashcards",
     prompt: (subject, grade) =>
@@ -189,6 +199,7 @@ export function NexusAiWidget({
   difficulty = "medium",
   modelChoice = "auto",
   compact = true,
+  showHeader = true,
   thread,
   onThreadChange,
   onNewChat,
@@ -201,6 +212,7 @@ export function NexusAiWidget({
   difficulty?: "easy" | "medium" | "hard";
   modelChoice?: NexusModelChoice;
   compact?: boolean;
+  showHeader?: boolean;
   thread?: NexusConversationThread;
   onThreadChange?: (next: NexusConversationThread) => void;
   onNewChat?: () => void;
@@ -576,66 +588,91 @@ export function NexusAiWidget({
         compact ? "h-[36rem] lg:sticky lg:top-20 lg:h-[calc(100vh-6.5rem)]" : "h-[38rem] lg:h-[42rem]",
       )}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-border bg-gradient-to-r from-primary/25 via-electric-blue/15 to-transparent px-4 py-3.5">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-brand shadow-glow">
-            <Brain className="size-5 text-white" aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold">
-              {compact ? "NEXUS AI Study Assistant" : activeThread.title || "NEXUS AI Chat"}
-            </h2>
-            <p className="truncate text-xs text-muted-foreground">
-              {activeRole?.label ?? "CBC Study Tutor"} · Grade {grade} · {subject}
-              {status ? (status.configured ? " · AI Gateway Configured" : " · Gateway Needed") : ""}
-            </p>
+      {showHeader ? (
+        <div className="flex items-center justify-between gap-3 border-b border-border bg-gradient-to-r from-primary/25 via-electric-blue/15 to-transparent px-4 py-3.5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-brand shadow-glow">
+              <Brain className="size-5 text-white" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-semibold">
+                {compact ? "NEXUS AI Study Assistant" : activeThread.title || "NEXUS AI Chat"}
+              </h2>
+              <p className="truncate text-xs text-muted-foreground">
+                {activeRole?.label ?? "CBC Study Tutor"} · Grade {grade} · {subject}
+                {status ? (status.configured ? " · AI Gateway Configured" : " · Gateway Needed") : ""}
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {messages.length > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="New conversation"
+                title="New chat"
+                onClick={handleClearOrNew}
+                className="size-8 text-muted-foreground hover:text-foreground"
+              >
+                {onNewChat ? <MessageSquarePlus className="size-4" /> : <Trash2 className="size-4" />}
+              </Button>
+            ) : null}
+            {compact ? (
+              <Link
+                to="/nexus-ai"
+                className="rounded-lg px-2 py-1 text-xs font-medium text-cyan-accent hover:bg-accent/50"
+              >
+                Expand
+              </Link>
+            ) : null}
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {messages.length > 0 ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="New conversation"
-              title="New chat"
-              onClick={handleClearOrNew}
-              className="size-8 text-muted-foreground hover:text-foreground"
-            >
-              {onNewChat ? <MessageSquarePlus className="size-4" /> : <Trash2 className="size-4" />}
-            </Button>
-          ) : null}
-          {compact ? (
-            <Link
-              to="/nexus-ai"
-              className="rounded-lg px-2 py-1 text-xs font-medium text-cyan-accent hover:bg-accent/50"
-            >
-              Expand
-            </Link>
-          ) : null}
-        </div>
-      </div>
+      ) : null}
 
       {/* Scrollable multi-turn chat thread */}
-      <div className="flex-1 space-y-3 overflow-y-auto p-4">
+      <div
+        className={cn(
+          "flex-1 overflow-y-auto p-4",
+          messages.length === 0 ? "flex flex-col justify-center" : "space-y-3",
+        )}
+      >
         {messages.length === 0 ? (
-          <div className="rounded-xl border border-border/80 bg-background/50 p-4 text-sm text-muted-foreground">
-            <p className="flex items-center gap-2 font-medium text-foreground">
-              <Sparkles className="size-4 text-lilac" aria-hidden />
-              Start a multi-turn CBC conversation
-            </p>
-            <p className="mt-1.5 leading-relaxed">
-              NEXUS AI remembers your conversation history in this thread so you can ask follow-up
-              questions, switch between <strong className="text-foreground">Gemini Helium</strong>{" "}
-              (reasoning &amp; tutoring) and{" "}
-              <strong className="text-foreground">Gemini 3.1 Flash-Lite</strong> (fast answers), and
-              assign custom tutor roles.
-            </p>
-            {status && !status.configured ? (
-              <p className="mt-3 rounded-lg border border-amber-accent/35 bg-amber-accent/10 px-3 py-2 text-xs text-amber-200">
-                Enable Lovable&apos;s AI Gateway for this project to activate live Gemini responses.
+          <div className="mx-auto w-full max-w-3xl">
+            <div className="rounded-2xl border border-electric-blue/45 bg-gradient-to-br from-card via-card/95 to-primary/10 p-5 shadow-[0_0_32px_rgba(124,58,237,0.12)] sm:p-6">
+              <p className="flex items-center gap-2 font-semibold text-foreground">
+                <Sparkles className="size-4 text-lilac" aria-hidden />
+                Start a multi-turn CBC conversation
               </p>
-            ) : null}
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                NEXUS AI remembers this conversation so you can ask follow-up questions, switch
+                between <strong className="text-foreground">Gemini Helium</strong> for reasoning and
+                tutoring and <strong className="text-foreground">Gemini 3.1 Flash-Lite</strong> for
+                quick answers, or choose a custom tutor role.
+              </p>
+              <span className="mt-3 inline-flex rounded-md bg-background/50 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                Clear Kenyan CBC explanations with everyday examples.
+              </span>
+              {status && !status.configured ? (
+                <p className="mt-3 rounded-lg border border-amber-accent/35 bg-amber-accent/10 px-3 py-2 text-xs text-amber-200">
+                  Enable Lovable&apos;s AI Gateway for this project to activate live Gemini responses.
+                </p>
+              ) : null}
+            </div>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {QUICK_ACTIONS.map((action) => (
+                <button
+                  key={action.label}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void send(action.prompt(subject, grade), action.mode)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/55 px-3 py-2 text-xs font-medium text-foreground transition-colors hover:border-accent-strong hover:bg-accent/40 disabled:opacity-50"
+                >
+                  <action.icon className="size-3.5 text-lilac" aria-hidden />
+                  {action.label}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           messages.map((m) => (
@@ -805,19 +842,21 @@ export function NexusAiWidget({
             <Send className="size-4" />
           </Button>
         </form>
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {QUICK_ACTIONS.map((a) => (
-            <button
-              key={a.label}
-              type="button"
-              disabled={busy}
-              onClick={() => void send(a.prompt(subject, grade), a.mode)}
-              className="rounded-lg border border-border bg-background/60 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-accent-strong hover:text-foreground disabled:opacity-50"
-            >
-              {a.label}
-            </button>
-          ))}
-        </div>
+        {messages.length > 0 ? (
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {QUICK_ACTIONS.map((action) => (
+              <button
+                key={action.label}
+                type="button"
+                disabled={busy}
+                onClick={() => void send(action.prompt(subject, grade), action.mode)}
+                className="rounded-lg border border-border bg-background/60 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-accent-strong hover:text-foreground disabled:opacity-50"
+              >
+                {action.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
     </section>
   );
