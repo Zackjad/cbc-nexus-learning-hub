@@ -9,10 +9,16 @@ import {
   verifyPaystackWebhookSignature,
 } from "../_shared/paystack.ts";
 
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "content-type, x-paystack-signature",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 }
 
@@ -51,6 +57,7 @@ async function readBodyWithLimit(request: Request, limit: number): Promise<Uint8
 }
 
 Deno.serve(async (request) => {
+  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -66,7 +73,7 @@ Deno.serve(async (request) => {
   if (
     !(await verifyPaystackWebhookSignature(
       rawBody,
-      request.headers.get("Paystack-Signature"),
+      request.headers.get("x-paystack-signature"),
     ))
   ) {
     return jsonResponse({ error: "Invalid Paystack webhook signature." }, 401);
@@ -99,7 +106,7 @@ Deno.serve(async (request) => {
   });
   const { data: transaction, error: transactionError } = await serviceClient
     .from("mpesa_transactions")
-    .select("id, user_id, amount_ksh, duration_days, status, checkout_request_id")
+    .select("id, amount_ksh, status")
     .eq("checkout_request_id", reference)
     .maybeSingle();
   if (transactionError) return jsonResponse({ error: "Could not load the payment record." }, 500);
@@ -130,79 +137,32 @@ Deno.serve(async (request) => {
       return webhookReply("Payment did not meet verification requirements.");
     }
 
-    let { data: subscription, error: subscriptionError } = await serviceClient
-      .from("subscriptions")
-      .select("id, starts_at, expires_at")
-      .eq("transaction_id", transaction.id)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-    if (subscriptionError) return jsonResponse({ error: "Could not check the Premium entitlement." }, 500);
-
-    if (!subscription) {
-      const { data: profile, error: profileError } = await serviceClient
-        .from("profiles")
-        .select("premium_expires_at")
-        .eq("id", transaction.user_id)
-        .single();
-      if (profileError || !profile) return jsonResponse({ error: "Could not load the account entitlement." }, 500);
-
-      const now = new Date();
-      const previousExpiry = profile.premium_expires_at
-        ? new Date(profile.premium_expires_at)
-        : null;
-      const startsAt =
-        previousExpiry && Number.isFinite(previousExpiry.getTime()) && previousExpiry > now
-          ? previousExpiry
-          : now;
-      const expiresAt = new Date(
-        startsAt.getTime() + transaction.duration_days * 24 * 60 * 60 * 1000,
-      );
-      const { data: inserted, error: insertError } = await serviceClient
-        .from("subscriptions")
-        .insert({
-          user_id: transaction.user_id,
-          transaction_id: transaction.id,
-          amount_ksh: transaction.amount_ksh,
-          starts_at: startsAt.toISOString(),
-          expires_at: expiresAt.toISOString(),
-          status: "active",
-        })
-        .select("id, starts_at, expires_at")
-        .single();
-      if (insertError || !inserted) {
-        return jsonResponse({ error: "Could not create the Premium subscription." }, 500);
-      }
-      subscription = inserted;
-    }
-
-    const { error: profileUpdateError } = await serviceClient
-      .from("profiles")
-      .update({ is_premium: true, premium_expires_at: subscription.expires_at })
-      .eq("id", transaction.user_id);
-    if (profileUpdateError) return jsonResponse({ error: "Could not activate Premium access." }, 500);
-
     const receiptNumber =
       typeof verified.receipt_number === "string" ? verified.receipt_number : null;
     const resultDescription =
       typeof verified.gateway_response === "string"
         ? verified.gateway_response
         : "Paystack confirmed the M-Pesa payment.";
-    const { error: transactionUpdateError } = await serviceClient
-      .from("mpesa_transactions")
-      .update({
-        status: "success",
-        result_desc: resultDescription,
-        mpesa_receipt_number: receiptNumber,
-        verified_at: new Date().toISOString(),
-      })
-      .eq("id", transaction.id)
-      .in("status", ["pending", "failed"]);
-    if (transactionUpdateError) {
-      return jsonResponse({ error: "Could not save the verified payment." }, 500);
+    const { data: completion, error: completionError } = await serviceClient.rpc(
+      "complete_mpesa_payment",
+      {
+        _tx_id: transaction.id,
+        _receipt: receiptNumber ?? "",
+        _desc: resultDescription,
+      },
+    );
+    if (completionError) {
+      return jsonResponse({ error: "Could not complete the verified payment." }, 500);
+    }
+    if (completion !== "activated" && completion !== "already") {
+      return jsonResponse({ error: "The payment record could not be completed." }, 500);
     }
 
-    return webhookReply("Payment verified and Premium activated.");
+    return webhookReply(
+      completion === "already"
+        ? "Payment was already processed."
+        : "Payment verified and Premium activated.",
+    );
   } catch (error) {
     console.error("[Paystack] Webhook processing failed.", error);
     return jsonResponse({ error: "Could not verify and save the Paystack payment." }, 503);

@@ -10,6 +10,7 @@ import {
   Target,
   Users,
 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import heroImage from "@/assets/hero-classroom.jpg";
 import { Faq } from "@/components/site/Faq";
@@ -68,20 +69,67 @@ const prompts = [
   "Help me understand mathematics.",
 ];
 
+const heroMediaClassName =
+  "mt-12 block aspect-4/3 w-full rounded-[2rem] border border-border object-cover shadow-card lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:aspect-auto lg:h-full lg:w-[62%] lg:rounded-none lg:border-0 lg:shadow-none lg:[mask-image:linear-gradient(to_right,transparent,black_40%)]";
+
+function HeroAnimation() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(true);
+  const [playbackFailed, setPlaybackFailed] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const updatePreference = () => setPrefersReducedMotion(mediaQuery.matches);
+
+    updatePreference();
+    mediaQuery.addEventListener("change", updatePreference);
+    return () => mediaQuery.removeEventListener("change", updatePreference);
+  }, []);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || prefersReducedMotion) return;
+
+    void video.play().catch(() => setPlaybackFailed(true));
+  }, [prefersReducedMotion]);
+
+  if (prefersReducedMotion || playbackFailed) {
+    return (
+      <img
+        src={heroImage}
+        alt="Kenyan students and their teacher learning together around a laptop"
+        width={1472}
+        height={1104}
+        className={heroMediaClassName}
+      />
+    );
+  }
+
+  return (
+    <video
+      ref={videoRef}
+      aria-label="CBC NEXUS classroom animation"
+      className={heroMediaClassName}
+      autoPlay
+      controls
+      loop
+      muted
+      onError={() => setPlaybackFailed(true)}
+      playsInline
+      poster={heroImage}
+      preload="auto"
+    >
+      <source src="/assets/cbc-nexus-home-animation.mp4" type="video/mp4" />
+    </video>
+  );
+}
+
 function Index() {
   return (
     <>
       <section className="bg-aurora relative overflow-hidden">
-        <img
-          src={heroImage}
-          alt="Kenyan students and their teacher learning together around a laptop"
-          width={1472}
-          height={1104}
-          fetchPriority="high"
-          className="absolute inset-y-0 right-0 hidden h-full w-[62%] object-cover lg:block lg:[mask-image:linear-gradient(to_right,transparent,black_40%)]"
-        />
-        <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:py-32">
-          <div className="lg:max-w-xl">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:py-32">
+          <div className="relative z-10 lg:max-w-xl">
             <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-4 py-1.5 text-sm text-lilac backdrop-blur-md">
               <Sparkles className="size-4" aria-hidden /> Built for the Kenyan CBC curriculum
             </p>
@@ -106,14 +154,7 @@ function Index() {
               </Button>
             </div>
           </div>
-          <img
-            src={heroImage}
-            alt=""
-            width={1472}
-            height={1104}
-            fetchPriority="high"
-            className="mt-12 aspect-4/3 w-full rounded-[2rem] border border-border object-cover shadow-card lg:hidden"
-          />
+          <HeroAnimation />
         </div>
       </section>
 

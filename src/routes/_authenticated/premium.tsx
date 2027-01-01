@@ -96,8 +96,8 @@ function PremiumPage() {
         return;
       }
       setPendingReference(res.reference);
-      setStatusMessage(res.customerMessage);
-      toast.success("M-Pesa prompt sent. Enter your PIN on your phone.");
+      setStatusMessage(`Check your phone to approve the M-Pesa payment. ${res.customerMessage}`);
+      toast.success("Check your phone to complete the M-Pesa payment.");
     } catch {
       const msg = "Could not start the M-Pesa payment. Please check the number and try again.";
       setStatusMessage(msg);
@@ -209,10 +209,14 @@ function PremiumPage() {
             <div className="flex flex-wrap gap-2">
               <Button
                 type="submit"
-                disabled={busy}
+                disabled={busy || Boolean(pendingReference)}
                 className="flex-1 rounded-xl bg-gradient-brand shadow-glow"
               >
-                {busy ? "Processing…" : `Upgrade to Premium · ${formatKsh(price)}`}
+                {busy
+                  ? "Processing…"
+                  : pendingReference
+                    ? "Check your phone"
+                    : `Upgrade to Premium · ${formatKsh(price)}`}
               </Button>
               {pendingReference ? (
                 <Button

@@ -40,10 +40,6 @@ export function getPaystackMissingSecrets(): string[] {
   ) {
     missing.push(`PAYSTACK_SECRET_KEY (${environment} key)`);
   }
-  const webhookSecret = Deno.env.get("PAYSTACK_WEBHOOK_SECRET");
-  if (!webhookSecret || !webhookSecret.startsWith("whsec_")) {
-    missing.push("PAYSTACK_WEBHOOK_SECRET (signing secret beginning whsec_)");
-  }
   return missing;
 }
 
@@ -138,53 +134,17 @@ function bytesToHex(bytes: Uint8Array): string {
 export async function verifyPaystackWebhookSignature(
   rawBody: Uint8Array,
   signatureHeader: string | null,
-  nowSeconds = Math.floor(Date.now() / 1000),
 ): Promise<boolean> {
-  const secret = Deno.env.get("PAYSTACK_WEBHOOK_SECRET");
-  if (!secret || !signatureHeader) return false;
-
-  let timestamp: string | undefined;
-  const signatures: string[] = [];
-  for (const entry of signatureHeader.split(",")) {
-    const separator = entry.indexOf("=");
-    if (separator < 0) continue;
-    const key = entry.slice(0, separator).trim();
-    const value = entry.slice(separator + 1).trim();
-    if (key === "t") {
-      if (timestamp || !/^\d+$/.test(value)) return false;
-      timestamp = value;
-    } else if (key === "v1") {
-      const signatureSeparator = value.indexOf(":");
-      if (signatureSeparator < 0) continue;
-      const keyId = value.slice(0, signatureSeparator);
-      const signature = value.slice(signatureSeparator + 1);
-      if (keyId.startsWith("whk_") && /^[0-9a-f]{128}$/.test(signature)) {
-        signatures.push(signature);
-      }
-    }
-  }
-  if (!timestamp || signatures.length === 0) return false;
-
-  const timestampSeconds = Number(timestamp);
-  if (
-    !Number.isSafeInteger(timestampSeconds) ||
-    Math.abs(nowSeconds - timestampSeconds) > 300
-  ) {
-    return false;
-  }
-
-  const prefix = new TextEncoder().encode(`${timestamp}.`);
-  const signedBody = new Uint8Array(prefix.length + rawBody.length);
-  signedBody.set(prefix);
-  signedBody.set(rawBody, prefix.length);
+  if (!signatureHeader || !/^[0-9a-f]{128}$/i.test(signatureHeader)) return false;
+  const secretKey = getSecretKey();
   const key = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(secret),
+    new TextEncoder().encode(secretKey),
     { name: "HMAC", hash: "SHA-512" },
     false,
     ["sign"],
   );
-  const digest = new Uint8Array(await crypto.subtle.sign("HMAC", key, signedBody));
+  const digest = new Uint8Array(await crypto.subtle.sign("HMAC", key, rawBody));
   const expected = bytesToHex(digest);
-  return signatures.some((signature) => constantTimeHexMatch(signature, expected));
+  return constantTimeHexMatch(signatureHeader.toLowerCase(), expected);
 }

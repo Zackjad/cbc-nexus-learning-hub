@@ -12,10 +12,8 @@ Set these in Lovable Cloud Secrets:
 
 - `PAYSTACK_ENV` — `live` for production or `test` for a non-production deployment
 - `PAYSTACK_SECRET_KEY` — the matching secret key (`sk_live_` or `sk_test_`)
-- `PAYSTACK_WEBHOOK_SECRET` — the Paystack webhook signing secret beginning
-  with `whsec_`
 
-Never put either secret in browser code or paste it into chat. Paystack's API
+Never put the secret key in browser code or paste it into chat. Paystack's API
 secret key stays on the server. Use a live KES-enabled Paystack account for
 production and matching test-mode keys for non-production.
 
@@ -26,22 +24,24 @@ Set the Paystack dashboard webhook URL to:
 `https://<your-project-ref>.supabase.co/functions/v1/paystack-webhook`
 
 Deploy `mpesa-stk` with JWT verification enabled and `paystack-webhook` with JWT
-verification disabled. The webhook still verifies Paystack's timestamped
-`Paystack-Signature` against the raw request body, then calls Paystack's verify
-transaction endpoint before changing payment or Premium records. Configure the
-webhook signing secret for the same live Paystack environment as the API key.
+verification disabled. The webhook verifies `x-paystack-signature` as an HMAC
+SHA-512 of the raw request body using the server-only Paystack secret key, then
+calls Paystack's transaction verification endpoint before completing payment
+or activating Premium.
 
 Remove the old `mpesa-callback` Daraja function after switching the webhook
 URL. Confirm the existing `mpesa_transactions`, `subscriptions`, and
 `platform_settings` schema and their row-level security policies are deployed.
+The existing service-role-only `complete_mpesa_payment` RPC performs atomic,
+one-time activation, so no schema migration is needed for this change.
 
 ## Live payment verification
 
 The function rejects keys whose prefix does not match `PAYSTACK_ENV` and only
 accepts verified transactions from that same Paystack environment. Test with
 test keys and a non-production backend first. For live use, set `PAYSTACK_ENV`
-to `live`, configure matching live credentials and webhook signing secret,
-publish, make a KSh 100 M-Pesa payment with an authorized phone, confirm the
+to `live`, configure the matching live secret key, publish, make a KSh 100
+M-Pesa payment with an authorized phone, confirm the
 `charge.success` webhook arrives, and verify the ledger and Premium expiry
 update only after Paystack confirms the transaction.
 
