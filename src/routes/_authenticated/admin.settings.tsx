@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings")({
   head: () =>
     appHead(
       "System Settings",
-      "Configure CBC NEXUS platform name, Premium pricing & duration, and maintenance mode.",
+      "Configure CBC NEXUS platform name, Premium duration, and maintenance mode.",
     ),
   component: AdminSettingsPage,
 });
@@ -34,14 +34,12 @@ function AdminSettingsPage() {
   const { data: settings = DEFAULT_PLATFORM_SETTINGS } = useQuery(platformSettingsQuery());
 
   const [platformName, setPlatformName] = useState(settings.platform_name);
-  const [premiumPrice, setPremiumPrice] = useState(String(settings.premium_price_ksh));
   const [premiumDays, setPremiumDays] = useState(String(settings.premium_duration_days));
   const [maintenanceMode, setMaintenanceMode] = useState(settings.maintenance_mode);
   const [maintenanceMsg, setMaintenanceMsg] = useState(settings.maintenance_message);
 
   useEffect(() => {
     setPlatformName(settings.platform_name);
-    setPremiumPrice(String(settings.premium_price_ksh));
     setPremiumDays(String(settings.premium_duration_days));
     setMaintenanceMode(settings.maintenance_mode);
     setMaintenanceMsg(settings.maintenance_message);
@@ -50,17 +48,13 @@ function AdminSettingsPage() {
   const save = useMutation({
     mutationFn: async () => {
       if (!configured) throw new Error("Connect Supabase to save system settings.");
-      const price = Math.max(1, Math.round(Number(premiumPrice)));
       const days = Math.min(3650, Math.max(1, Math.round(Number(premiumDays))));
-      if (!Number.isFinite(price) || !Number.isFinite(days)) {
-        throw new Error("Please enter valid numbers for price and duration.");
-      }
+      if (!Number.isFinite(days)) throw new Error("Please enter a valid Premium duration.");
 
       const { error } = await dynamicDb()
         .from("platform_settings")
         .update({
           platform_name: platformName.trim() || "CBC NEXUS",
-          premium_price_ksh: price,
           premium_duration_days: days,
           maintenance_mode: maintenanceMode,
           maintenance_message: maintenanceMsg.trim(),
@@ -85,7 +79,7 @@ function AdminSettingsPage() {
   return (
     <AppPage
       title="System Settings"
-      intro="Configure platform branding, M-Pesa Premium plan pricing and duration, and maintenance controls."
+      intro="Configure platform branding, the M-Pesa Premium duration, and maintenance controls."
     >
       <form onSubmit={onSubmit} className="grid max-w-3xl gap-6">
         <Panel title="General & Membership Configuration">
@@ -100,15 +94,10 @@ function AdminSettingsPage() {
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="set-price">Premium Price (KSh)</Label>
-              <Input
-                id="set-price"
-                type="number"
-                min={1}
-                value={premiumPrice}
-                onChange={(e) => setPremiumPrice(e.target.value)}
-                className="bg-background/60 tabular-nums"
-              />
+              <Label>Premium Price</Label>
+              <p className="rounded-xl border border-border bg-background/60 px-3 py-2 text-sm tabular-nums">
+                KSh 100 (fixed)
+              </p>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="set-days">Premium Duration (days)</Label>

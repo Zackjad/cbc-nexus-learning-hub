@@ -1,32 +1,27 @@
 # M-Pesa Daraja setup
 
 The Premium checkout uses server-side Supabase Edge Functions. The STK Push
-amount and membership duration are read from `platform_settings`; browser input
-cannot change either value. Premium is activated only after the callback is
-validated against the saved transaction and Daraja's STK query API.
+amount is fixed at KSh 100 on the server; membership duration is read from
+`platform_settings`. Browser input cannot change the charged amount. Premium is
+activated only after the callback is checked against the saved transaction and
+Daraja's STK query API.
 
 ## Choose the Daraja environment
 
 Set these in Lovable Cloud Secrets. The environment is required and must be set
 explicitly; the app will not silently choose sandbox or production.
 
-- `MPESA_ENVIRONMENT` — `production` for live payments, or `sandbox` for testing
+- `MPESA_ENV` — `live` for live payments, or `sandbox` for testing
 - `MPESA_CONSUMER_KEY` — the key for the Daraja app in the selected environment
 - `MPESA_CONSUMER_SECRET` — the matching Daraja app secret
 - `MPESA_PASSKEY` — the Lipa Na M-Pesa Online passkey for the shortcode
 - `MPESA_CALLBACK_TOKEN` — a securely generated random value of at least 32 characters
 
-For production, also set:
-
-- `MPESA_SHORTCODE` — the production PayBill or Till shortcode approved for the
-  Daraja app
-- `MPESA_TRANSACTION_TYPE` — `CustomerPayBillOnline` for a PayBill or
-  `CustomerBuyGoodsOnline` for a Till
-
-For sandbox, the shortcode defaults to `174379` and the transaction type
-defaults to `CustomerPayBillOnline`. Do not paste credentials into chat, source
-code, or client-side environment variables. Production credentials and
-shortcodes must come from the business's approved Safaricom Daraja account.
+Set `MPESA_SHORTCODE` to your shortcode in the selected environment. The
+current request type is `CustomerPayBillOnline`, so use a PayBill shortcode.
+Do not paste credentials into chat, source code, or client-side environment
+variables. Production credentials and shortcodes must come from the business's
+approved Safaricom Daraja account.
 
 The callback URL is generated from `SUPABASE_URL` and protected with
 `MPESA_CALLBACK_TOKEN`; do not add a separate callback URL secret. Ensure the
@@ -46,8 +41,8 @@ rejects requests without the callback token. Confirm the existing
 row-level security policies are deployed before testing.
 
 After adding or changing secrets in **More → Secrets**, deploy the functions
-and publish the app. For production, first confirm Safaricom has enabled your
-Daraja app and shortcode for live STK Push. Then make a low-value payment with
-an authorized test phone, confirm the callback arrives, and check the Premium
-page's payment history and membership expiry. Never simulate successful
+and publish the app. For live payments, first confirm Safaricom has enabled
+your Daraja app and shortcode for live STK Push. Then make a KSh 100 payment
+with an authorized test phone, confirm the callback arrives, and check the
+Premium page's payment history and membership expiry. Never simulate successful
 payments or manually activate Premium to test the flow.

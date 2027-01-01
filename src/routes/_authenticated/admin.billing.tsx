@@ -62,7 +62,7 @@ function AdminBillingPage() {
       action={
         <Button asChild variant="outline" size="sm">
           <Link to="/admin/settings">
-            <Settings2 className="mr-1.5 size-4" /> Edit Plan Price ({formatKsh(settings.premium_price_ksh)})
+            <Settings2 className="mr-1.5 size-4" /> Plan Settings
           </Link>
         </Button>
       }
@@ -100,7 +100,7 @@ function AdminBillingPage() {
 
       <Panel
         title="M-Pesa Transaction Ledger"
-        intro={`Current plan: ${formatKsh(settings.premium_price_ksh)} for ${settings.premium_duration_days} days.`}
+        intro={`Current plan: KSh 100 for ${settings.premium_duration_days} days.`}
       >
         {isLoading ? (
           <p className="py-6 text-sm text-muted-foreground">Loading transactions…</p>

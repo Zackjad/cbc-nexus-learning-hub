@@ -127,7 +127,7 @@ function AdminOverview() {
           <StatCard
             label="Monthly Revenue"
             value={formatKsh(monthlyRevenue)}
-            sublabel={`Premium plan: ${formatKsh(settings?.premium_price_ksh ?? 100)} / ${settings?.premium_duration_days ?? 30}d`}
+            sublabel={`Premium plan: KSh 100 / ${settings?.premium_duration_days ?? 30}d`}
             icon={TrendingUp}
             tone="emerald"
           />
@@ -313,7 +313,7 @@ function AdminOverview() {
           >
             {transactions.length === 0 ? (
               <EmptyState icon={CreditCard} title="No transactions recorded">
-                Verified M-Pesa payments ({formatKsh(settings?.premium_price_ksh ?? 100)} Premium) will appear here.
+                Verified M-Pesa payments (KSh 100 Premium) will appear here.
               </EmptyState>
             ) : (
               <div className="overflow-x-auto">

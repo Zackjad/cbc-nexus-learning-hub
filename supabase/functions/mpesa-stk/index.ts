@@ -7,6 +7,8 @@ import {
   getDarajaMissingSecrets,
 } from "../_shared/daraja.ts";
 
+const PREMIUM_PRICE_KSH = 100;
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -110,18 +112,13 @@ Deno.serve(async (request) => {
 
   const { data: settings, error: settingsError } = await serviceClient
     .from("platform_settings")
-    .select("premium_price_ksh, premium_duration_days")
+    .select("premium_duration_days")
     .eq("id", true)
     .single();
   if (settingsError || !settings) {
-    return jsonResponse({ error: "Could not load the current premium plan price." }, 503);
+    return jsonResponse({ error: "Could not load the current premium plan duration." }, 503);
   }
-  if (
-    !Number.isSafeInteger(settings.premium_price_ksh) ||
-    settings.premium_price_ksh < 1 ||
-    !Number.isSafeInteger(settings.premium_duration_days) ||
-    settings.premium_duration_days < 1
-  ) {
+  if (!Number.isSafeInteger(settings.premium_duration_days) || settings.premium_duration_days < 1) {
     return jsonResponse({ error: "The premium plan settings are invalid." }, 503);
   }
 
@@ -130,7 +127,7 @@ Deno.serve(async (request) => {
     .insert({
       user_id: userData.user.id,
       phone_number: phoneNumber,
-      amount_ksh: settings.premium_price_ksh,
+      amount_ksh: PREMIUM_PRICE_KSH,
       duration_days: settings.premium_duration_days,
       idempotency_key: idempotencyKey,
       status: "pending",
@@ -162,8 +159,8 @@ Deno.serve(async (request) => {
         BusinessShortCode: darajaConfig.shortcode,
         Password: password,
         Timestamp: timestamp,
-        TransactionType: darajaConfig.transactionType,
-        Amount: settings.premium_price_ksh,
+        TransactionType: "CustomerPayBillOnline",
+        Amount: PREMIUM_PRICE_KSH,
         PartyA: phoneNumber,
         PartyB: darajaConfig.shortcode,
         PhoneNumber: phoneNumber,
@@ -205,7 +202,7 @@ Deno.serve(async (request) => {
       merchantRequestId: result.MerchantRequestID ?? "",
       customerMessage: result.CustomerMessage || "Enter your M-Pesa PIN on your phone to confirm payment.",
       phoneNumber,
-      amountKsh: settings.premium_price_ksh,
+      amountKsh: PREMIUM_PRICE_KSH,
       durationDays: settings.premium_duration_days,
       idempotencyKey,
     });

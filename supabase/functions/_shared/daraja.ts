@@ -1,44 +1,25 @@
 const DARAJA_BASE_URLS = {
   sandbox: "https://sandbox.safaricom.co.ke",
-  production: "https://api.safaricom.co.ke",
+  live: "https://api.safaricom.co.ke",
 } as const;
-
-const DARAJA_TRANSACTION_TYPES = ["CustomerPayBillOnline", "CustomerBuyGoodsOnline"] as const;
-type DarajaTransactionType = (typeof DARAJA_TRANSACTION_TYPES)[number];
-
-function isDarajaTransactionType(value: string | undefined): value is DarajaTransactionType {
-  return value === "CustomerPayBillOnline" || value === "CustomerBuyGoodsOnline";
-}
 
 export function getDarajaConfig(): {
   baseUrl: string;
   shortcode: string;
-  transactionType: DarajaTransactionType;
 } {
-  const environment = Deno.env.get("MPESA_ENVIRONMENT");
-  if (environment !== "sandbox" && environment !== "production") {
-    throw new Error("MPESA_ENVIRONMENT must be sandbox or production.");
+  const environment = Deno.env.get("MPESA_ENV");
+  if (environment !== "sandbox" && environment !== "live") {
+    throw new Error("MPESA_ENV must be sandbox or live.");
   }
 
-  const shortcode =
-    Deno.env.get("MPESA_SHORTCODE") ?? (environment === "sandbox" ? "174379" : undefined);
+  const shortcode = Deno.env.get("MPESA_SHORTCODE");
   if (!shortcode || !/^\d{5,10}$/.test(shortcode)) {
     throw new Error("MPESA_SHORTCODE must be a numeric business shortcode.");
-  }
-
-  const configuredTransactionType = Deno.env.get("MPESA_TRANSACTION_TYPE");
-  const transactionType =
-    configuredTransactionType ?? (environment === "sandbox" ? "CustomerPayBillOnline" : undefined);
-  if (!isDarajaTransactionType(transactionType)) {
-    throw new Error(
-      "MPESA_TRANSACTION_TYPE must be CustomerPayBillOnline or CustomerBuyGoodsOnline.",
-    );
   }
 
   return {
     baseUrl: DARAJA_BASE_URLS[environment],
     shortcode,
-    transactionType,
   };
 }
 
@@ -46,24 +27,13 @@ export function getDarajaMissingSecrets(): string[] {
   const missing = ["MPESA_CONSUMER_KEY", "MPESA_CONSUMER_SECRET", "MPESA_PASSKEY"].filter(
     (name) => !Deno.env.get(name),
   );
-  const environment = Deno.env.get("MPESA_ENVIRONMENT");
-  if (environment !== "sandbox" && environment !== "production") {
-    missing.push("MPESA_ENVIRONMENT (sandbox or production)");
-  } else {
-    const shortcode =
-      Deno.env.get("MPESA_SHORTCODE") ?? (environment === "sandbox" ? "174379" : undefined);
-    if (!shortcode || !/^\d{5,10}$/.test(shortcode)) {
-      missing.push("MPESA_SHORTCODE (numeric business shortcode)");
-    }
-
-    const transactionType = Deno.env.get("MPESA_TRANSACTION_TYPE");
-    if (
-      !isDarajaTransactionType(
-        transactionType ?? (environment === "sandbox" ? "CustomerPayBillOnline" : undefined),
-      )
-    ) {
-      missing.push("MPESA_TRANSACTION_TYPE (CustomerPayBillOnline or CustomerBuyGoodsOnline)");
-    }
+  const environment = Deno.env.get("MPESA_ENV");
+  if (environment !== "sandbox" && environment !== "live") {
+    missing.push("MPESA_ENV (sandbox or live)");
+  }
+  const shortcode = Deno.env.get("MPESA_SHORTCODE");
+  if (!shortcode || !/^\d{5,10}$/.test(shortcode)) {
+    missing.push("MPESA_SHORTCODE (numeric business shortcode)");
   }
   const callbackToken = Deno.env.get("MPESA_CALLBACK_TOKEN");
   if (!callbackToken || callbackToken.length < 32) {

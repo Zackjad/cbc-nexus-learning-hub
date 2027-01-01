@@ -78,7 +78,7 @@ function PremiumPage() {
   const [pendingCheckoutId, setPendingCheckoutId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const price = settings.premium_price_ksh;
+  const price = 100;
   const durationDays = settings.premium_duration_days;
 
   async function onPay(event: FormEvent) {
