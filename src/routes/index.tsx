@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import heroImage from "@/assets/hero-classroom.jpg";
 import { Faq } from "@/components/site/Faq";
 import { Section } from "@/components/site/PageHero";
 import { PlanCards } from "@/components/site/PlanCards";
@@ -69,8 +68,9 @@ const prompts = [
   "Help me understand mathematics.",
 ];
 
+const heroPoster = "/assets/cbc-nexus-home-poster.png";
 const heroMediaClassName =
-  "mt-12 block aspect-4/3 w-full rounded-[2rem] border border-border object-cover shadow-card lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:aspect-auto lg:h-full lg:w-[62%] lg:rounded-none lg:border-0 lg:shadow-none lg:[mask-image:linear-gradient(to_right,transparent,black_40%)]";
+  "mt-12 block aspect-video w-full rounded-[2rem] border border-border object-contain shadow-card lg:absolute lg:right-0 lg:top-1/2 lg:mt-0 lg:w-[62%] lg:-translate-y-1/2 lg:rounded-none lg:border-0 lg:shadow-none lg:[mask-image:linear-gradient(to_right,transparent,black_40%)]";
 
 function HeroAnimation() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -96,10 +96,10 @@ function HeroAnimation() {
   if (prefersReducedMotion || playbackFailed) {
     return (
       <img
-        src={heroImage}
-        alt="Kenyan students and their teacher learning together around a laptop"
-        width={1472}
-        height={1104}
+        src={heroPoster}
+        alt="CBC NEXUS logo with the tagline: Learn smarter. Connect better. Achieve more."
+        width={640}
+        height={360}
         className={heroMediaClassName}
       />
     );
@@ -116,7 +116,7 @@ function HeroAnimation() {
       muted
       onError={() => setPlaybackFailed(true)}
       playsInline
-      poster={heroImage}
+      poster={heroPoster}
       preload="auto"
     >
       <source src="/assets/cbc-nexus-home-animation.mp4" type="video/mp4" />
