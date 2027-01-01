@@ -5,8 +5,7 @@ const initiateResultSchema = z.discriminatedUnion("ok", [
   z.object({
     ok: z.literal(true),
     status: z.literal("pending"),
-    checkoutRequestId: z.string(),
-    merchantRequestId: z.string(),
+    reference: z.string(),
     customerMessage: z.string(),
     phoneNumber: z.string(),
     amountKsh: z.number(),
@@ -32,7 +31,7 @@ async function describeFunctionError(
 ): Promise<string> {
   if (error.context instanceof Response) {
     if (error.context.status === 404) {
-      return "The M-Pesa Edge Function is not deployed. Deploy mpesa-stk to this Lovable Cloud project.";
+      return "The Paystack M-Pesa Edge Function is not deployed. Deploy mpesa-stk to this Lovable Cloud project.";
     }
     const body = await error.context.clone().json().catch(() => null);
     if (body && typeof body === "object" && "error" in body && typeof body.error === "string") {
@@ -49,8 +48,7 @@ export type MpesaInitiateResult =
   | {
       ok: true;
       status: "pending";
-      checkoutRequestId: string;
-      merchantRequestId: string;
+      reference: string;
       customerMessage: string;
       phoneNumber: string;
       amountKsh: number;
@@ -68,7 +66,6 @@ export type MpesaStatusResult =
   | {
       ok: true;
       status: "pending" | "success" | "failed" | "cancelled";
-      resultCode: string;
       resultDesc: string;
     }
   | { ok: false; configured: boolean; error: string };
@@ -87,7 +84,7 @@ export async function initiateMpesaStkPush({
       configured: true,
       error: await describeFunctionError(
         error,
-        "Could not reach the M-Pesa payment service. Please check that mpesa-stk is deployed.",
+        "Could not reach Paystack. Please check that mpesa-stk is deployed.",
       ),
     };
   }
@@ -96,7 +93,7 @@ export async function initiateMpesaStkPush({
     return {
       ok: false,
       configured: true,
-      error: "The M-Pesa service returned an invalid response.",
+      error: "The Paystack payment service returned an invalid response.",
     };
   }
   return parsed.data;
@@ -105,12 +102,12 @@ export async function initiateMpesaStkPush({
 export async function checkMpesaStkStatus({
   data,
 }: {
-  data: { checkoutRequestId: string };
+  data: { reference: string };
 }): Promise<MpesaStatusResult> {
   const { data: transaction, error } = await supabase
     .from("mpesa_transactions")
     .select("status, result_desc")
-    .eq("checkout_request_id", data.checkoutRequestId)
+    .eq("checkout_request_id", data.reference)
     .maybeSingle();
 
   if (error) {
@@ -131,7 +128,6 @@ export async function checkMpesaStkStatus({
   return {
     ok: true,
     status: transaction.status,
-    resultCode: "",
     resultDesc: transaction.result_desc || "Waiting for M-Pesa confirmation.",
   };
 }
@@ -144,10 +140,10 @@ export async function getMpesaConfigStatus(): Promise<{
     body: { action: "config" },
   });
   if (error || !data) {
-    return { configured: false, missingVars: ["M-Pesa Edge Function deployment"] };
+    return { configured: false, missingVars: ["Paystack M-Pesa Edge Function deployment"] };
   }
   const parsed = configResultSchema.safeParse(data);
   return parsed.success
     ? parsed.data
-    : { configured: false, missingVars: ["Invalid M-Pesa configuration response"] };
+    : { configured: false, missingVars: ["Invalid Paystack configuration response"] };
 }

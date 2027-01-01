@@ -3,5 +3,5 @@ project_id = "lendkfjaiipwwbvzyozy"
 [functions.mpesa-stk]
 verify_jwt = true
 
-[functions.mpesa-callback]
+[functions.paystack-webhook]
 verify_jwt = false

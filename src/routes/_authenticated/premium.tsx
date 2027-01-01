@@ -75,7 +75,7 @@ function PremiumPage() {
 
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
-  const [pendingCheckoutId, setPendingCheckoutId] = useState<string | null>(null);
+  const [pendingReference, setPendingReference] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const price = 100;
@@ -95,7 +95,7 @@ function PremiumPage() {
         toast.error(res.error);
         return;
       }
-      setPendingCheckoutId(res.checkoutRequestId);
+      setPendingReference(res.reference);
       setStatusMessage(res.customerMessage);
       toast.success("M-Pesa prompt sent. Enter your PIN on your phone.");
     } catch {
@@ -108,10 +108,10 @@ function PremiumPage() {
   }
 
   async function verifyPending() {
-    if (!pendingCheckoutId) return;
+    if (!pendingReference) return;
     setBusy(true);
     try {
-      const res = await checkMpesaStkStatus({ data: { checkoutRequestId: pendingCheckoutId } });
+      const res = await checkMpesaStkStatus({ data: { reference: pendingReference } });
       if (!res.ok) {
         toast.error(res.error);
         return;
@@ -119,13 +119,13 @@ function PremiumPage() {
       setStatusMessage(`${res.status.toUpperCase()}: ${res.resultDesc}`);
       if (res.status === "success") {
         toast.success("Payment confirmed. Premium access is active.");
-        setPendingCheckoutId(null);
+        setPendingReference(null);
         await queryClient.invalidateQueries({ queryKey: ["mpesa-transactions"] });
       } else if (res.status === "pending") {
         toast.info("Still waiting for M-Pesa confirmation.");
       } else {
         toast.error(res.resultDesc);
-        setPendingCheckoutId(null);
+        setPendingReference(null);
       }
     } finally {
       setBusy(false);
@@ -199,9 +199,10 @@ function PremiumPage() {
 
             {!mpesaCfg?.configured && mpesaCfg ? (
               <p className="text-xs text-amber-accent">
-                Server setup required for live M-Pesa STK Push: add{" "}
+                Server setup required for live Paystack M-Pesa: add{" "}
                 <span className="font-mono">{mpesaCfg.missingVars.join(", ")}</span> in Settings &gt; Secrets.
-                Payments are never simulated or activated without a confirmed Daraja callback.
+                Payments are never simulated or activated without a signature-verified Paystack webhook and
+                transaction check.
               </p>
             ) : null}
 
@@ -213,7 +214,7 @@ function PremiumPage() {
               >
                 {busy ? "Processing…" : `Upgrade to Premium · ${formatKsh(price)}`}
               </Button>
-              {pendingCheckoutId ? (
+              {pendingReference ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -227,7 +228,7 @@ function PremiumPage() {
             </div>
             <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <ShieldCheck className="size-3.5 text-emerald-accent" aria-hidden />
-              Verified strictly on the backend with duplicate-payment protection.
+              Verified with Paystack before Premium is activated.
             </p>
           </form>
         </section>
@@ -247,7 +248,7 @@ function PremiumPage() {
                   <TableHead>Phone</TableHead>
                   <TableHead>Amount</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead>Receipt Ref</TableHead>
+                  <TableHead>Paystack Reference</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -273,7 +274,7 @@ function PremiumPage() {
                       {t.status}
                     </TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">
-                      {t.mpesa_receipt_number || "—"}
+                      {t.checkout_request_id || t.mpesa_receipt_number || "—"}
                     </TableCell>
                   </TableRow>
                 ))}

@@ -348,7 +348,7 @@ function AdminOverview() {
                           {t.status}
                         </TableCell>
                         <TableCell className="font-mono text-xs text-muted-foreground">
-                          {t.mpesa_receipt_number || "—"}
+                          {t.checkout_request_id || t.mpesa_receipt_number || "—"}
                         </TableCell>
                       </TableRow>
                     ))}

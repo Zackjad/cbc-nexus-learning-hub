@@ -58,7 +58,7 @@ function AdminBillingPage() {
   return (
     <AppPage
       title="Subscriptions & Billing"
-      intro="Verified M-Pesa Daraja transaction ledger and active Premium plan configuration."
+      intro="Verified Paystack M-Pesa transaction ledger and active Premium plan configuration."
       action={
         <Button asChild variant="outline" size="sm">
           <Link to="/admin/settings">
@@ -108,7 +108,7 @@ function AdminBillingPage() {
           <EmptyState
             icon={Receipt}
             title="No M-Pesa transactions recorded"
-            description="Only backend-verified Safaricom Daraja STK Push transactions appear here. No simulated records are generated."
+            description="Only backend-verified Paystack M-Pesa transactions appear here. No simulated records are generated."
           />
         ) : (
           <div className="overflow-x-auto">
@@ -117,7 +117,7 @@ function AdminBillingPage() {
                 <TableRow>
                   <TableHead>Date</TableHead>
                   <TableHead>Phone</TableHead>
-                  <TableHead>Receipt</TableHead>
+                  <TableHead>Paystack Reference</TableHead>
                   <TableHead>Amount</TableHead>
                   <TableHead>Duration</TableHead>
                   <TableHead>Status</TableHead>
@@ -132,7 +132,7 @@ function AdminBillingPage() {
                     </TableCell>
                     <TableCell className="font-mono text-xs">{row.phone_number}</TableCell>
                     <TableCell className="font-mono text-xs">
-                      {row.mpesa_receipt_number ?? "—"}
+                      {row.checkout_request_id || row.mpesa_receipt_number || "—"}
                     </TableCell>
                     <TableCell className="font-medium tabular-nums">
                       {formatKsh(row.amount_ksh)}
