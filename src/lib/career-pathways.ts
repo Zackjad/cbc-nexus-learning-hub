@@ -2,8 +2,10 @@ export type SeniorPathwayName = "STEM" | "Social Sciences" | "Arts and Sports Sc
 
 export type CareerTrack = {
   id: string;
+  databaseId: string;
   pathway: SeniorPathwayName;
   name: string;
+  summary: string;
   subjectCombinations: string[];
   careers: string[];
   courses: string[];
@@ -45,8 +47,10 @@ export const CAREER_PATHWAYS: {
 export const CAREER_TRACKS: CareerTrack[] = [
   {
     id: "pure-sciences",
+    databaseId: "7a000001-7000-4000-8000-000000000001",
     pathway: "STEM",
     name: "Pure Sciences",
+    summary: "Scientific inquiry across biology, chemistry, physics, and related disciplines.",
     subjectCombinations: [
       "Physics, Chemistry, Biology",
       "Mathematics, Physics, Chemistry",
@@ -78,8 +82,10 @@ export const CAREER_TRACKS: CareerTrack[] = [
   },
   {
     id: "applied-sciences",
+    databaseId: "7a000001-7000-4000-8000-000000000002",
     pathway: "STEM",
     name: "Applied Sciences",
+    summary: "Apply science and mathematics in computing, agriculture, nutrition, and laboratory fields.",
     subjectCombinations: [
       "Computer Science, Mathematics, Physics",
       "Computer Science, Business Studies, Mathematics",
@@ -109,8 +115,10 @@ export const CAREER_TRACKS: CareerTrack[] = [
   },
   {
     id: "technical-studies-engineering",
+    databaseId: "7a000001-7000-4000-8000-000000000003",
     pathway: "STEM",
     name: "Technical Studies & Engineering",
+    summary: "Technical learning connected to engineering, aviation, construction, energy, and marine careers.",
     subjectCombinations: [
       "Aviation Technology, Physics, Mathematics",
       "Building Construction, Physics, Mathematics",
@@ -141,8 +149,10 @@ export const CAREER_TRACKS: CareerTrack[] = [
   },
   {
     id: "languages-literature",
+    databaseId: "7a000001-7000-4000-8000-000000000004",
     pathway: "Social Sciences",
     name: "Languages & Literature",
+    summary: "Language, literature, communication, and cultural studies.",
     subjectCombinations: [
       "English Literature, Kiswahili Literature, French",
       "English Literature, History & Citizenship, German",
@@ -171,8 +181,10 @@ export const CAREER_TRACKS: CareerTrack[] = [
   },
   {
     id: "humanities-business-studies",
+    databaseId: "7a000001-7000-4000-8000-000000000005",
     pathway: "Social Sciences",
     name: "Humanities & Business Studies",
+    summary: "Humanities, governance, law, economics, finance, and business.",
     subjectCombinations: [
       "History & Citizenship, Geography, Religious Education (CRE / IRE / HRE)",
       "Business Studies, Economics, Geography",
@@ -202,8 +214,10 @@ export const CAREER_TRACKS: CareerTrack[] = [
   },
   {
     id: "arts-visual-performing",
+    databaseId: "7a000001-7000-4000-8000-000000000006",
     pathway: "Arts and Sports Science",
     name: "Arts (Visual & Performing Arts)",
+    summary: "Visual, performing, design, media, and creative production disciplines.",
     subjectCombinations: [
       "Visual / Fine Arts, Media Studies, Design / Home Science",
       "Music, Dance, Theatre & Film",
@@ -233,8 +247,10 @@ export const CAREER_TRACKS: CareerTrack[] = [
   },
   {
     id: "sports-science",
+    databaseId: "7a000001-7000-4000-8000-000000000007",
     pathway: "Arts and Sports Science",
     name: "Sports Science",
+    summary: "Sports performance, coaching, rehabilitation, fitness, and recreation.",
     subjectCombinations: [
       "Physical Education & Sports, Biology, Health Education",
       "Physical Education & Sports, Geography, Tourism / Recreation",

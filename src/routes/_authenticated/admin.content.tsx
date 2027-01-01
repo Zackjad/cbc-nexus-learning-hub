@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ExternalLink, Plus, Save, Trash2 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { ExternalLink, ImagePlus, Plus, Save, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { AppPage, Panel } from "@/components/app/parts";
@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { isSupabaseConfigured } from "@/integrations/supabase/client";
+import { uploadAboutAvatar } from "@/lib/avatar";
 import { appHead } from "@/lib/app-head";
 import {
   developerProfileQuery,
@@ -35,6 +36,7 @@ export const Route = createFileRoute("/_authenticated/admin/content")({
 function AdminContentPage() {
   const configured = isSupabaseConfigured();
   const queryClient = useQueryClient();
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const { data: profile = INITIAL_DEVELOPER_PROFILE } = useQuery(developerProfileQuery());
 
   const [name, setName] = useState(profile.name);
@@ -51,6 +53,7 @@ function AdminContentPage() {
     Array.isArray(profile.social_links) ? profile.social_links : [],
   );
   const [formError, setFormError] = useState<string | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   useEffect(() => {
     setName(profile.name);
@@ -107,6 +110,27 @@ function AdminContentPage() {
   function addPresetLink(label: string) {
     setFormError(null);
     setSocialLinks((prev) => [...prev, { label, url: "" }]);
+  }
+
+  async function onAvatarUpload(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    if (!configured) {
+      toast.error("Connect Supabase to upload the About profile picture.");
+      return;
+    }
+
+    setUploadingAvatar(true);
+    try {
+      setAvatarUrl(await uploadAboutAvatar(file));
+      toast.success("Photo uploaded. Save About & Support Content to publish it.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not upload the About photo.");
+    } finally {
+      setUploadingAvatar(false);
+    }
   }
 
   function onSubmit(event: FormEvent) {
@@ -247,16 +271,57 @@ function AdminContentPage() {
                 className="bg-background/60"
               />
             </div>
-            <div className="grid gap-2 md:col-span-2">
-              <Label htmlFor="dev-avatar">Avatar URL (optional)</Label>
-              <Input
-                id="dev-avatar"
-                type="url"
-                placeholder="https://…"
-                value={avatarUrl}
-                onChange={(e) => setAvatarUrl(e.target.value)}
-                className="bg-background/60"
+            <div className="grid gap-3 md:col-span-2">
+              <Label>Developer profile picture</Label>
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(event) => void onAvatarUpload(event)}
               />
+              <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-background/40 p-4">
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt={`${name || "Developer"} profile preview`}
+                    className="size-20 rounded-full border border-border object-cover shadow-glow"
+                  />
+                ) : (
+                  <div
+                    aria-hidden
+                    className="grid size-20 place-items-center rounded-full bg-gradient-brand font-display text-2xl font-bold shadow-glow"
+                  >
+                    {name.trim().split(/\s+/).filter(Boolean).map((part) => part[0]).slice(0, 2).join("").toUpperCase() || "?"}
+                  </div>
+                )}
+                <div className="grid gap-2">
+                  <p className="max-w-lg text-xs text-muted-foreground">
+                    Upload a JPG, PNG, or WebP under 5 MB. It will be cropped to a square for the public About profile.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!configured || uploadingAvatar}
+                    onClick={() => avatarInputRef.current?.click()}
+                  >
+                    <ImagePlus className="mr-1.5 size-4" />
+                    {uploadingAvatar ? "Uploading…" : avatarUrl ? "Replace picture" : "Upload picture"}
+                  </Button>
+                </div>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="dev-avatar">Or use an image URL</Label>
+                <Input
+                  id="dev-avatar"
+                  type="url"
+                  placeholder="https://…"
+                  value={avatarUrl}
+                  onChange={(e) => setAvatarUrl(e.target.value)}
+                  className="bg-background/60"
+                />
+              </div>
             </div>
             <div className="grid gap-2 md:col-span-2">
               <Label htmlFor="dev-intro">Intro Line</Label>

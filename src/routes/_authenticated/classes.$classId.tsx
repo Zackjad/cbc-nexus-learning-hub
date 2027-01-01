@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { UserAvatar } from "@/components/app/UserAvatar";
 import { AppError, AppPage, AssignmentList, EmptyState, Panel } from "@/components/app/parts";
+import { ClassCommunication } from "@/components/app/ClassCommunication";
 import { authInputClass, Field, FormError } from "@/components/site/AuthCard";
 import {
   Accordion,
@@ -248,6 +249,7 @@ function Roster({ classId }: { classId: string }) {
 
 function Page() {
   const { classId } = Route.useParams();
+  const { userId } = Route.useRouteContext();
   const { data: cls } = useSuspenseQuery(classQuery(classId));
   const { data: lessons } = useSuspenseQuery(lessonsQuery(classId));
   const { data: assignments } = useSuspenseQuery(myAssignmentsQuery(classId));
@@ -362,6 +364,15 @@ function Page() {
           </TabsContent>
         ) : null}
       </Tabs>
+
+      <Panel title="Class communication" subtitle="Announcements, private messages, and teacher office hours.">
+        <ClassCommunication
+          classId={classId}
+          teacherName={cls.teacher_name}
+          isTeacher={cls.is_teacher}
+          userId={userId}
+        />
+      </Panel>
     </AppPage>
   );
 }

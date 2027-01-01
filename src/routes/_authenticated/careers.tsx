@@ -108,32 +108,61 @@ function CareersPage() {
   const [search, setSearch] = useState("");
   const { data: publishedProfiles = [], isLoading } = useQuery(careerPathwaysQuery());
   const query = normalize(search);
+  const managedTracks = useMemo(
+    () =>
+      CAREER_TRACKS.map((track) => {
+        const saved = publishedProfiles.find((profile) => profile.id === track.databaseId);
+        if (!saved) return track;
+        const courses =
+          saved.training_routes
+            ?.split(/\r?\n/)
+            .map((course) => course.trim())
+            .filter(Boolean) ?? [];
+        return {
+          ...track,
+          pathway: saved.pathway_name,
+          name: saved.career_title,
+          summary: saved.summary,
+          subjectCombinations: saved.required_subjects.length
+            ? saved.required_subjects
+            : track.subjectCombinations,
+          careers: saved.key_skills.length ? saved.key_skills : track.careers,
+          courses: courses.length ? courses : track.courses,
+        };
+      }),
+    [publishedProfiles],
+  );
 
   const filteredTracks = useMemo(
     () =>
-      CAREER_TRACKS.filter(
+      managedTracks.filter(
         (track) =>
           (selectedPathway === "all" || track.pathway === selectedPathway) &&
           trackMatches(track, query),
       ),
-    [query, selectedPathway],
+    [managedTracks, query, selectedPathway],
   );
   const selectedTrack =
     filteredTracks.find((track) => track.id === selectedTrackId) ?? filteredTracks[0] ?? null;
 
   const knownCareers = useMemo(
-    () => new Set(CAREER_TRACKS.flatMap((track) => track.careers.map(normalize))),
+    () => new Set(managedTracks.flatMap((track) => track.careers.map(normalize))),
+    [managedTracks],
+  );
+  const managedTrackRecordIds = useMemo(
+    () => new Set(CAREER_TRACKS.map((track) => track.databaseId)),
     [],
   );
   const filteredPublishedProfiles = useMemo(
     () =>
       publishedProfiles.filter(
         (profile) =>
+          !managedTrackRecordIds.has(profile.id) &&
           !knownCareers.has(normalize(profile.career_title)) &&
           (selectedPathway === "all" || profile.pathway_name === selectedPathway) &&
           profileMatches(profile, query),
       ),
-    [knownCareers, publishedProfiles, query, selectedPathway],
+    [knownCareers, managedTrackRecordIds, publishedProfiles, query, selectedPathway],
   );
 
   return (
@@ -186,7 +215,7 @@ function CareersPage() {
         {CAREER_PATHWAYS.map((pathway) => {
           const tone = PATHWAY_TONES[pathway.name];
           const Icon = tone.icon;
-          const count = CAREER_TRACKS.filter((track) => track.pathway === pathway.name).length;
+          const count = managedTracks.filter((track) => track.pathway === pathway.name).length;
           const active = selectedPathway === pathway.name;
 
           return (
@@ -286,6 +315,9 @@ function CareersPage() {
                       </span>
                     </div>
                     <h3 className="mt-3 font-display text-base font-semibold">{track.name}</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      {track.summary}
+                    </p>
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {track.subjectCombinations[0]?.split(", ").map((subject) => (
                         <Badge
