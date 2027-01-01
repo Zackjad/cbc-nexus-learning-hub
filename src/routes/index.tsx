@@ -70,7 +70,7 @@ const prompts = [
 
 const heroPoster = "/assets/cbc-nexus-home-poster.png";
 const heroMediaClassName =
-  "mt-12 block aspect-video w-full rounded-[2rem] border border-border object-contain shadow-card lg:absolute lg:right-0 lg:top-1/2 lg:mt-0 lg:w-[62%] lg:-translate-y-1/2 lg:rounded-none lg:border-0 lg:shadow-none lg:[mask-image:linear-gradient(to_right,transparent,black_40%)]";
+  "mt-12 block aspect-video w-full rounded-[2rem] border border-border object-contain shadow-card lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:aspect-auto lg:h-full lg:w-[62%] lg:rounded-none lg:border-0 lg:shadow-none lg:object-cover lg:[mask-image:linear-gradient(to_right,transparent,black_40%)]";
 
 function HeroAnimation() {
   const videoRef = useRef<HTMLVideoElement>(null);
