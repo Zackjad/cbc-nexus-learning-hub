@@ -50,6 +50,13 @@
       "when": 1798542256338,
       "tag": "0006_classroom_files_access",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798798665578,
+      "tag": "0007_complete_mpesa_payment",
+      "breakpoints": true
     }
   ]
 }

@@ -1238,6 +1238,10 @@ export type Database = {
         }[]
       }
       classroom_file_class_id: { Args: { _name: string }; Returns: string }
+      complete_mpesa_payment: {
+        Args: { _desc: string; _receipt: string; _tx_id: string }
+        Returns: string
+      }
       dashboard_summary: { Args: Record<PropertyKey, never>; Returns: Json }
       grade_submission: {
         Args: {

@@ -17,3 +17,4 @@
 - [ ] Phase 7: testing and launch
 - [ ] Google Search Console: verify cbenexus.lovable.app and submit its sitemap (waits on publishing)
 - [ ] Fix resource uploads (teacher and library)
+- [ ] Finish M-Pesa STK push payments (keys added by owner)
