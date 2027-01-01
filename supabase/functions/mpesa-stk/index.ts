@@ -1,10 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 import {
-  DARAJA_BASE_URL,
-  DARAJA_SHORTCODE,
   darajaTimestamp,
   getDarajaAccessToken,
+  getDarajaConfig,
   getDarajaMissingSecrets,
 } from "../_shared/daraja.ts";
 
@@ -143,29 +142,30 @@ Deno.serve(async (request) => {
   }
 
   try {
+    const darajaConfig = getDarajaConfig();
     const token = await getDarajaAccessToken();
     const timestamp = darajaTimestamp();
     const passkey = Deno.env.get("MPESA_PASSKEY");
     const callbackToken = Deno.env.get("MPESA_CALLBACK_TOKEN");
     if (!passkey || !callbackToken) throw new Error("Daraja callback secrets are not configured.");
-    const password = btoa(`${DARAJA_SHORTCODE}${passkey}${timestamp}`);
+    const password = btoa(`${darajaConfig.shortcode}${passkey}${timestamp}`);
     const callbackUrl = new URL("/functions/v1/mpesa-callback", supabaseUrl);
     callbackUrl.searchParams.set("token", callbackToken);
 
-    const response = await fetch(`${DARAJA_BASE_URL}/mpesa/stkpush/v1/processrequest`, {
+    const response = await fetch(`${darajaConfig.baseUrl}/mpesa/stkpush/v1/processrequest`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        BusinessShortCode: DARAJA_SHORTCODE,
+        BusinessShortCode: darajaConfig.shortcode,
         Password: password,
         Timestamp: timestamp,
-        TransactionType: "CustomerPayBillOnline",
+        TransactionType: darajaConfig.transactionType,
         Amount: settings.premium_price_ksh,
         PartyA: phoneNumber,
-        PartyB: DARAJA_SHORTCODE,
+        PartyB: darajaConfig.shortcode,
         PhoneNumber: phoneNumber,
         CallBackURL: callbackUrl.toString(),
         AccountReference: "CBCNEXUS",
