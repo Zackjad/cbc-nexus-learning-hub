@@ -2,15 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { Check, Copy, Crown, Receipt, ShieldCheck } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { AppPage, EmptyState, Panel } from "@/components/app/parts";
+import { PaymentReceipt } from "@/components/app/payment-receipt";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -18,6 +16,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { appHead } from "@/lib/app-head";
 import {
   getStudentManualPaymentData,
@@ -26,11 +27,11 @@ import {
 } from "@/lib/manual-mpesa.functions";
 import type { ManualPayment, ManualPaymentReceipt } from "@/lib/manual-mpesa.functions";
 import { formatKsh } from "@/lib/platform-queries";
-import { PaymentReceipt } from "@/components/app/payment-receipt";
 
 export const Route = createFileRoute("/_authenticated/premium")({
   staticData: { sitemap: false },
-  head: () => appHead("M-Pesa Payments", "Pay by M-Pesa Send Money and submit for manual verification."),
+  head: () =>
+    appHead("M-Pesa Payments", "Pay by M-Pesa Send Money and submit for manual verification."),
   component: PremiumPage,
 });
 
@@ -49,17 +50,15 @@ function PremiumPage() {
     queryFn: getStudentManualPaymentData,
     retry: false,
   });
+
   const settings = data?.settings ?? null;
   const plans = data?.plans.filter((plan) => plan.is_active) ?? [];
   const recipientNumber = settings?.recipient_number.trim() ?? "";
   const paymentMethodAvailable = Boolean(
-    settings &&
-      recipientNumber &&
-      settings.available_methods.includes("M-Pesa Send Money"),
+    settings && recipientNumber && settings.available_methods.includes("M-Pesa Send Money"),
   );
   const [selectedPlanId, setSelectedPlanId] = useState("");
   const [transactionCode, setTransactionCode] = useState("");
-  const [amount, setAmount] = useState("");
   const [senderPhone, setSenderPhone] = useState("");
   const [description, setDescription] = useState("");
   const [copied, setCopied] = useState(false);
@@ -67,13 +66,14 @@ function PremiumPage() {
 
   const selectedPlan = plans.find((plan) => plan.id === selectedPlanId) ?? plans[0];
   const payments = data?.payments ?? [];
-  const [autoFilledPlanId, setAutoFilledPlanId] = useState("");
+
   const backendErrorMessage =
     error instanceof Error
       ? error.message
       : error
         ? "Could not load manual payment details."
         : data?.backendError ?? null;
+
   const submitDisabledReason = isLoading
     ? "Loading active plans and recipient details…"
     : error || !settings
@@ -86,18 +86,10 @@ function PremiumPage() {
             ? "M-Pesa Send Money is turned off in manual_mpesa_settings."
             : null;
 
-  useEffect(() => {
-    if (selectedPlan && selectedPlan.id !== autoFilledPlanId) {
-      setAmount(String(selectedPlan.price_ksh));
-      setAutoFilledPlanId(selectedPlan.id);
-    }
-  }, [autoFilledPlanId, selectedPlan]);
-
   const submit = useMutation({
     mutationFn: submitManualPayment,
     onSuccess: async (payment) => {
       setTransactionCode("");
-      setAmount("");
       setSenderPhone("");
       setDescription("");
       await queryClient.invalidateQueries({ queryKey: ["manual-mpesa"] });
@@ -133,20 +125,9 @@ function PremiumPage() {
       toast.error("Enter a valid Kenyan M-Pesa phone number (e.g. 0712345678 or 254712345678).");
       return;
     }
-    const amountKsh = Number(amount);
-    if (!Number.isSafeInteger(amountKsh) || amountKsh <= 0) {
-      toast.error("Enter the amount you sent in whole Kenyan shillings.");
-      return;
-    }
-    if (amountKsh !== selectedPlan.price_ksh) {
-      toast.error(
-        `Amount must match the selected ${selectedPlan.name} price (${formatKsh(selectedPlan.price_ksh)}).`,
-      );
-      return;
-    }
+    // Amount and status ('pending') are strictly assigned by the database RPC.
     submit.mutate({
       transactionCode: normalizedCode,
-      amountKsh,
       senderPhone: normalizedPhone,
       planId: selectedPlan.id,
       description: description.trim(),
@@ -156,15 +137,15 @@ function PremiumPage() {
   return (
     <AppPage
       title="M-Pesa subscription payment"
-      intro="Pay with M-Pesa Send Money. Every submission stays pending until an administrator manually verifies the transaction."
+      intro="Pay with M-Pesa Send Money. The database sets the exact plan amount and every submission stays pending until an administrator approves it."
     >
       {backendErrorMessage ? (
-        <Panel title={error ? "Payment service unavailable" : "Payment verification service warning"}>
+        <Panel title={error ? "Payment service unavailable" : "Payment RPC setup required"}>
           <p className="break-words text-sm text-destructive">{backendErrorMessage}</p>
           <p className="mt-2 text-xs text-muted-foreground">
             {error
               ? "Payment recipient details are hidden until live data responds so you never send money to an unverified number."
-              : "Live plans and recipient details were loaded directly from your database. Submitting a payment still runs through the manual-mpesa Edge Function."}
+              : "Live plans and recipient details were read from your database. Run docs/manual-mpesa-rpc.sql in the Supabase SQL Editor to enable submissions."}
           </p>
           <div className="mt-4">
             <Button
@@ -196,11 +177,7 @@ function PremiumPage() {
                   <button
                     key={plan.id}
                     type="button"
-                    onClick={() => {
-                      setSelectedPlanId(plan.id);
-                      setAutoFilledPlanId(plan.id);
-                      setAmount(String(plan.price_ksh));
-                    }}
+                    onClick={() => setSelectedPlanId(plan.id)}
                     className={`rounded-2xl border p-4 text-left transition-colors ${
                       active
                         ? "border-lilac bg-lilac/10 shadow-glow"
@@ -211,7 +188,9 @@ function PremiumPage() {
                       <span>
                         <span className="block font-semibold">{plan.name}</span>
                         {plan.description ? (
-                          <span className="mt-1 block text-sm text-muted-foreground">{plan.description}</span>
+                          <span className="mt-1 block text-sm text-muted-foreground">
+                            {plan.description}
+                          </span>
                         ) : null}
                       </span>
                       {active ? <Check className="size-5 text-lilac" aria-label="Selected" /> : null}
@@ -234,7 +213,7 @@ function PremiumPage() {
             <p className="py-5 text-sm text-muted-foreground">Loading M-Pesa recipient details…</p>
           ) : error || !settings ? (
             <p className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-              Recipient number and name could not be loaded. Use Retry above after resolving the payment service error.
+              Recipient number and name could not be loaded. Use Retry above after resolving the error.
             </p>
           ) : paymentMethodAvailable ? (
             <>
@@ -244,12 +223,16 @@ function PremiumPage() {
                     <span className="grid size-6 shrink-0 place-items-center rounded-full bg-lilac/15 text-xs font-semibold text-lilac">
                       {index + 1}
                     </span>
-                    <span className="pt-0.5">{instruction.replace("shown below", recipientNumber)}</span>
+                    <span className="pt-0.5">
+                      {instruction.replace("shown below", recipientNumber)}
+                    </span>
                   </li>
                 ))}
               </ol>
               <div className="mt-5 rounded-xl border border-border bg-background/60 p-4">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Send money to</p>
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Send money to
+                </p>
                 {settings.recipient_name ? (
                   <p className="mt-1 text-sm font-medium">{settings.recipient_name}</p>
                 ) : null}
@@ -275,21 +258,17 @@ function PremiumPage() {
         </Panel>
       </div>
 
-      <Panel title="Submit payment for verification" subtitle="Your account is identified from your active sign-in">
+      <Panel
+        title="Submit payment for verification"
+        subtitle="Your account, amount, and pending status are enforced by the database"
+      >
         <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
           <div className="grid gap-2">
             <Label htmlFor="mpesa-plan">Subscription plan</Label>
             <select
               id="mpesa-plan"
               value={selectedPlan?.id ?? ""}
-              onChange={(event) => {
-                const plan = plans.find((item) => item.id === event.target.value);
-                setSelectedPlanId(event.target.value);
-                if (plan) {
-                  setAutoFilledPlanId(plan.id);
-                  setAmount(String(plan.price_ksh));
-                }
-              }}
+              onChange={(event) => setSelectedPlanId(event.target.value)}
               required
               disabled={plans.length === 0}
               className="h-10 rounded-xl border border-input bg-background px-3 text-sm"
@@ -302,18 +281,10 @@ function PremiumPage() {
             </select>
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="mpesa-amount">Amount sent (KES)</Label>
-            <Input
-              id="mpesa-amount"
-              type="number"
-              min={1}
-              step={1}
-              inputMode="numeric"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              required
-              className="bg-background/60 tabular-nums"
-            />
+            <Label>Exact amount (set by database)</Label>
+            <div className="flex h-10 items-center rounded-xl border border-border bg-background/60 px-3 text-sm font-semibold tabular-nums">
+              {selectedPlan ? formatKsh(selectedPlan.price_ksh) : "—"}
+            </div>
           </div>
           <div className="grid gap-2">
             <Label htmlFor="mpesa-code">M-Pesa transaction code</Label>
@@ -419,12 +390,16 @@ function PremiumPage() {
                       {payment.reversal_reason
                         ? payment.reversal_reason
                         : payment.approved_at
-                        ? `Approved ${format(new Date(payment.approved_at), "d MMM yyyy")}`
-                        : payment.rejection_reason ?? "Awaiting administrator verification"}
+                          ? `Approved ${format(new Date(payment.approved_at), "d MMM yyyy")}`
+                          : payment.rejection_reason ?? "Awaiting administrator verification"}
                     </td>
                     <td className="px-3 py-3">
                       {payment.receipt ? (
-                        <Button size="sm" variant="outline" onClick={() => setReceipt(payment.receipt ?? null)}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setReceipt(payment.receipt ?? null)}
+                        >
                           View receipt
                         </Button>
                       ) : (
@@ -443,7 +418,9 @@ function PremiumPage() {
         <DialogContent className="max-h-[95vh] overflow-y-auto bg-panel sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Verified digital receipt</DialogTitle>
-            <DialogDescription>Receipt details are generated by the administrator approval record and cannot be edited.</DialogDescription>
+            <DialogDescription>
+              Receipt details are generated by the administrator approval record and cannot be edited.
+            </DialogDescription>
           </DialogHeader>
           {receipt ? <PaymentReceipt receipt={receipt} /> : null}
         </DialogContent>

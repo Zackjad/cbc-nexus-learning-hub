@@ -227,7 +227,7 @@ function AdminSettingsPage() {
               <p className="break-words text-sm text-destructive">{manualBackendError}</p>
               <p className="mt-1.5 text-xs text-muted-foreground">
                 {manualData.data?.source === "rls-fallback"
-                  ? "Showing live settings from your database (read-only). Editing is paused until the manual-mpesa Edge Function responds."
+                  ? "Showing live settings from your database (read-only). Run docs/manual-mpesa-rpc.sql in the Supabase SQL Editor to enable saving."
                   : "Editing is disabled until live settings load so fallback values cannot overwrite your database."}
               </p>
               <Button

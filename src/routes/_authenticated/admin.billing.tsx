@@ -1,7 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { format } from "date-fns";
-import { CheckCircle2, CreditCard, Eye, Receipt, Search, Settings2, TrendingUp, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  CreditCard,
+  Eye,
+  Receipt,
+  Search,
+  Settings2,
+  TrendingUp,
+  XCircle,
+} from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -9,7 +18,13 @@ import { AppPage, EmptyState, Panel, StatCard } from "@/components/app/parts";
 import { PaymentReceipt } from "@/components/app/payment-receipt";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,7 +39,11 @@ import { formatKsh } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/_authenticated/admin/billing")({
   staticData: { sitemap: false },
-  head: () => appHead("Manual M-Pesa Payments", "Review student Send Money submissions and verify transactions."),
+  head: () =>
+    appHead(
+      "Manual M-Pesa Payments",
+      "Review student Send Money submissions and verify transactions.",
+    ),
   component: AdminBillingPage,
 });
 
@@ -38,6 +57,15 @@ const STATUS_CLASS: Record<ManualPayment["status"], string> = {
   reversed: "border-destructive/40 bg-destructive/15 text-destructive",
 };
 
+function Detail({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div className="rounded-xl border border-border/70 bg-background/40 p-3">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className={`mt-1 break-words text-sm font-medium ${mono ? "font-mono" : ""}`}>{value}</dd>
+    </div>
+  );
+}
+
 function AdminBillingPage() {
   const queryClient = useQueryClient();
   const { data, isLoading, isFetching, error, refetch } = useQuery({
@@ -45,17 +73,20 @@ function AdminBillingPage() {
     queryFn: getAdminManualPaymentData,
     retry: false,
   });
-  const payments = data?.payments ?? [];
+
+  const payments = useMemo(() => data?.payments ?? [], [data?.payments]);
   const backendErrorMessage =
     error instanceof Error
       ? error.message
       : error
         ? "Could not load manual payments."
         : data?.backendError ?? null;
+
   const [filter, setFilter] = useState<PaymentFilter>("pending");
   const [search, setSearch] = useState("");
   const [details, setDetails] = useState<ManualPayment | null>(null);
   const [receipt, setReceipt] = useState<ManualPaymentReceipt | null>(null);
+  const [approving, setApproving] = useState<ManualPayment | null>(null);
   const [rejecting, setRejecting] = useState<ManualPayment | null>(null);
   const [reversing, setReversing] = useState<ManualPayment | null>(null);
   const [reversalStatus, setReversalStatus] = useState<"refunded" | "reversed">("refunded");
@@ -79,11 +110,16 @@ function AdminBillingPage() {
   const review = useMutation({
     mutationFn: reviewManualPayment,
     onSuccess: async (payment) => {
+      setApproving(null);
       setRejecting(null);
       setRejectionReason("");
       setDetails(null);
       await queryClient.invalidateQueries({ queryKey: ["manual-mpesa"] });
-      toast.success(payment.status === "approved" ? "Payment approved and subscription activated." : "Payment rejected.");
+      toast.success(
+        payment.status === "approved"
+          ? "Payment approved and subscription activated."
+          : "Payment rejected.",
+      );
     },
     onError: (reviewError: Error) => toast.error(reviewError.message),
   });
@@ -112,17 +148,16 @@ function AdminBillingPage() {
         payment.student_id,
         payment.plan_name ?? "",
         payment.receipt?.receipt_number ?? "",
-      ].join(" ").toLowerCase();
+      ]
+        .join(" ")
+        .toLowerCase();
       return matchesStatus && (!needle || haystack.includes(needle));
     });
   }, [filter, payments, search]);
 
-  async function approve(payment: ManualPayment) {
-    const confirmed = window.confirm(
-      `Confirm you have checked the actual M-Pesa transaction records for ${payment.transaction_code} (${formatKsh(payment.amount_ksh)}). Approving activates the selected subscription.`,
-    );
-    if (!confirmed) return;
-    review.mutate({ paymentId: payment.id, decision: "approve" });
+  function confirmApprove() {
+    if (!approving) return;
+    review.mutate({ paymentId: approving.id, decision: "approve" });
   }
 
   function reject(event: FormEvent<HTMLFormElement>) {
@@ -148,7 +183,7 @@ function AdminBillingPage() {
   return (
     <AppPage
       title="Manual M-Pesa Payments"
-      intro="Compare each submission with actual M-Pesa transaction records before approving or rejecting it."
+      intro="Compare each submission with actual M-Pesa transaction records before approving or rejecting it. Only admins in user_roles can approve, reject, or reverse."
       action={
         <Button asChild size="sm" variant="outline">
           <Link to="/admin/settings">
@@ -158,12 +193,12 @@ function AdminBillingPage() {
       }
     >
       {backendErrorMessage ? (
-        <Panel title={error ? "Manual payment backend error" : "Payment verification service warning"}>
+        <Panel title={error ? "Manual payment backend error" : "Payment RPC setup required"}>
           <p className="break-words text-sm text-destructive">{backendErrorMessage}</p>
           <p className="mt-2 text-xs text-muted-foreground">
             {error
-              ? "Payment records and approvals are paused until the manual-payment backend responds successfully."
-              : "Showing live payment history directly from your database. Approving, rejecting, or reversing still requires the manual-mpesa Edge Function."}
+              ? "Payment records and approvals are paused until the database RPC responds successfully."
+              : "Showing live payment history directly from your database. Run docs/manual-mpesa-rpc.sql in the Supabase SQL Editor to enable approvals, rejections, and reversals."}
           </p>
           <div className="mt-4">
             <Button
@@ -184,10 +219,18 @@ function AdminBillingPage() {
         <StatCard label="Pending" value={summary.pending} icon={CreditCard} tone="amber" />
         <StatCard label="Approved" value={summary.approved} icon={CheckCircle2} tone="emerald" />
         <StatCard label="Rejected" value={summary.rejected} icon={XCircle} tone="purple" />
-        <StatCard label="Verified revenue" value={formatKsh(summary.revenue)} icon={TrendingUp} tone="cyan" />
+        <StatCard
+          label="Verified revenue"
+          value={formatKsh(summary.revenue)}
+          icon={TrendingUp}
+          tone="cyan"
+        />
       </div>
 
-      <Panel title="Payment verification queue" subtitle="Review the transaction against M-Pesa records; submitted details alone are not verification">
+      <Panel
+        title="Payment verification queue"
+        subtitle="Review the transaction against M-Pesa records; submitted details alone are not verification"
+      >
         <div className="mb-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -200,17 +243,22 @@ function AdminBillingPage() {
             />
           </div>
           <div className="flex flex-wrap gap-2">
-            {(["all", "pending", "approved", "rejected", "refunded", "reversed"] as const).map((status) => (
-              <Button
-                key={status}
-                size="sm"
-                variant={filter === status ? "hero" : "outline"}
-                onClick={() => setFilter(status)}
-              >
-                {status === "all" ? "All" : status.toUpperCase()}
-                {" "}({status === "all" ? payments.length : payments.filter((payment) => payment.status === status).length})
-              </Button>
-            ))}
+            {(["all", "pending", "approved", "rejected", "refunded", "reversed"] as const).map(
+              (status) => (
+                <Button
+                  key={status}
+                  size="sm"
+                  variant={filter === status ? "hero" : "outline"}
+                  onClick={() => setFilter(status)}
+                >
+                  {status === "all" ? "All" : status.toUpperCase()} (
+                  {status === "all"
+                    ? payments.length
+                    : payments.filter((payment) => payment.status === status).length}
+                  )
+                </Button>
+              ),
+            )}
           </div>
         </div>
 
@@ -248,12 +296,20 @@ function AdminBillingPage() {
                       </span>
                     </td>
                     <td className="px-3 py-3">
-                      <span className="block font-mono font-semibold">{payment.transaction_code}</span>
-                      <span className="block text-xs text-muted-foreground">{payment.payment_reference}</span>
+                      <span className="block font-mono font-semibold">
+                        {payment.transaction_code}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {payment.payment_reference}
+                      </span>
                     </td>
                     <td className="px-3 py-3">
-                      <span className="block font-semibold tabular-nums">{formatKsh(payment.amount_ksh)}</span>
-                      <span className="font-mono text-xs text-muted-foreground">{payment.sender_phone}</span>
+                      <span className="block font-semibold tabular-nums">
+                        {formatKsh(payment.amount_ksh)}
+                      </span>
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {payment.sender_phone}
+                      </span>
                     </td>
                     <td className="px-3 py-3">{payment.plan_name ?? "Subscription"}</td>
                     <td className="whitespace-nowrap px-3 py-3 text-xs">
@@ -266,7 +322,11 @@ function AdminBillingPage() {
                     </td>
                     <td className="px-3 py-3">
                       {payment.receipt ? (
-                        <Button size="sm" variant="outline" onClick={() => setReceipt(payment.receipt ?? null)}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setReceipt(payment.receipt ?? null)}
+                        >
                           {payment.receipt.receipt_number}
                         </Button>
                       ) : (
@@ -284,7 +344,7 @@ function AdminBillingPage() {
                               size="sm"
                               className="bg-emerald-accent/20 text-emerald-accent hover:bg-emerald-accent/30"
                               disabled={review.isPending}
-                              onClick={() => void approve(payment)}
+                              onClick={() => setApproving(payment)}
                             >
                               Approve
                             </Button>
@@ -325,6 +385,47 @@ function AdminBillingPage() {
         )}
       </Panel>
 
+      <Dialog open={Boolean(approving)} onOpenChange={(open) => !open && setApproving(null)}>
+        <DialogContent className="bg-panel">
+          <DialogHeader>
+            <DialogTitle>Approve payment</DialogTitle>
+            <DialogDescription>
+              Confirm you verified this transaction against your actual M-Pesa statement. Approving
+              activates the subscription and generates an immutable digital receipt.
+            </DialogDescription>
+          </DialogHeader>
+          {approving ? (
+            <div className="grid gap-4">
+              <div className="rounded-xl border border-border bg-background/50 p-3 text-sm">
+                <p className="font-mono font-semibold">{approving.transaction_code}</p>
+                <p className="mt-1 tabular-nums">{formatKsh(approving.amount_ksh)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Sender: {approving.sender_phone} · {approving.plan_name ?? "Subscription"}
+                </p>
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={review.isPending}
+                  onClick={() => setApproving(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  className="bg-emerald-accent/20 text-emerald-accent hover:bg-emerald-accent/30"
+                  disabled={review.isPending}
+                  onClick={confirmApprove}
+                >
+                  {review.isPending ? "Approving…" : "Confirm approval"}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={Boolean(details)} onOpenChange={(open) => !open && setDetails(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto bg-panel sm:max-w-2xl">
           <DialogHeader>
@@ -336,19 +437,43 @@ function AdminBillingPage() {
               <Detail label="Reference" value={details.payment_reference} mono />
               <Detail label="Status" value={details.status.toUpperCase()} />
               <Detail label="Student" value={details.student_name || "Student"} />
-              <Detail label="Username" value={details.student_username ? `@${details.student_username}` : "—"} />
+              <Detail
+                label="Username"
+                value={details.student_username ? `@${details.student_username}` : "—"}
+              />
               <Detail label="Account ID" value={details.student_id} mono />
               <Detail label="M-Pesa transaction code" value={details.transaction_code} mono />
               <Detail label="Amount sent" value={formatKsh(details.amount_ksh)} />
               <Detail label="Sender phone" value={details.sender_phone} mono />
               <Detail label="Subscription" value={details.plan_name ?? "Subscription"} />
-              <Detail label="Submitted" value={format(new Date(details.created_at), "d MMM yyyy, HH:mm")} />
-              <Detail label="Approval date" value={details.approved_at ? format(new Date(details.approved_at), "d MMM yyyy, HH:mm") : "—"} />
-              <Detail label="Verified amount" value={details.verified_amount_ksh == null ? "—" : formatKsh(details.verified_amount_ksh)} />
+              <Detail
+                label="Submitted"
+                value={format(new Date(details.created_at), "d MMM yyyy, HH:mm")}
+              />
+              <Detail
+                label="Approval date"
+                value={
+                  details.approved_at
+                    ? format(new Date(details.approved_at), "d MMM yyyy, HH:mm")
+                    : "—"
+                }
+              />
+              <Detail
+                label="Verified amount"
+                value={
+                  details.verified_amount_ksh == null
+                    ? "—"
+                    : formatKsh(details.verified_amount_ksh)
+                }
+              />
               <Detail label="Rejection reason" value={details.rejection_reason || "—"} />
               <Detail label="Refund / reversal reason" value={details.reversal_reason || "—"} />
               <Detail label="Payment description" value={details.description || "—"} />
-              <Detail label="Receipt number" value={details.receipt?.receipt_number ?? "Not issued"} mono />
+              <Detail
+                label="Receipt number"
+                value={details.receipt?.receipt_number ?? "Not issued"}
+                mono
+              />
             </dl>
           ) : null}
           {details?.receipt ? (
@@ -368,7 +493,8 @@ function AdminBillingPage() {
           <DialogHeader>
             <DialogTitle>Reject payment</DialogTitle>
             <DialogDescription>
-              A reason is required and will be included in the student’s payment history and notification.
+              A reason is required and will be included in the student’s payment history and
+              notification.
             </DialogDescription>
           </DialogHeader>
           {rejecting ? (
@@ -389,7 +515,11 @@ function AdminBillingPage() {
                   placeholder="Explain why this payment could not be verified"
                 />
               </div>
-              <Button type="submit" variant="destructive" disabled={review.isPending || rejectionReason.trim().length < 5}>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={review.isPending || rejectionReason.trim().length < 5}
+              >
                 {review.isPending ? "Rejecting…" : "Confirm rejection"}
               </Button>
             </form>
@@ -402,7 +532,8 @@ function AdminBillingPage() {
           <DialogHeader>
             <DialogTitle>Record payment refund or reversal</DialogTitle>
             <DialogDescription>
-              Record only after confirming the payment was reversed or refunded. The issued receipt remains in the audit history.
+              Record only after confirming the payment was reversed or refunded. The issued receipt
+              remains in the audit history.
             </DialogDescription>
           </DialogHeader>
           {reversing ? (
@@ -439,7 +570,11 @@ function AdminBillingPage() {
                   placeholder="Describe the verified refund or reversal"
                 />
               </div>
-              <Button type="submit" variant="destructive" disabled={recordReversal.isPending || reversalReason.trim().length < 5}>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={recordReversal.isPending || reversalReason.trim().length < 5}
+              >
                 {recordReversal.isPending ? "Recording…" : "Record status update"}
               </Button>
             </form>
@@ -451,20 +586,13 @@ function AdminBillingPage() {
         <DialogContent className="max-h-[95vh] overflow-y-auto bg-panel sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Verified digital receipt</DialogTitle>
-            <DialogDescription>Persisted receipt associated with an approved payment.</DialogDescription>
+            <DialogDescription>
+              Persisted receipt associated with an approved payment.
+            </DialogDescription>
           </DialogHeader>
           {receipt ? <PaymentReceipt receipt={receipt} /> : null}
         </DialogContent>
       </Dialog>
     </AppPage>
-  );
-}
-
-function Detail({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div className="min-w-0 rounded-lg border border-border/70 bg-background/40 p-3">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className={`mt-1 break-words text-sm ${mono ? "font-mono" : ""}`}>{value}</dd>
-    </div>
   );
 }

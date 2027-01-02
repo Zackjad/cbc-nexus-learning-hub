@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 
 const planSchema = z.object({
   id: z.string().uuid(),
@@ -80,6 +81,14 @@ export type ManualPayment = z.infer<typeof paymentSchema>;
 export type ManualPaymentSettings = z.infer<typeof settingsSchema>;
 export type ManualPaymentReceipt = z.infer<typeof receiptSchema>;
 
+export type ManualPaymentDataResult = {
+  payments: ManualPayment[];
+  plans: ManualPaymentPlan[];
+  settings: ManualPaymentSettings;
+  source: "rpc" | "rls-fallback";
+  backendError?: string;
+};
+
 export const DEFAULT_MANUAL_PAYMENT_SETTINGS: ManualPaymentSettings = {
   recipient_number: "0118083813",
   recipient_name: null,
@@ -92,14 +101,6 @@ export const DEFAULT_MANUAL_PAYMENT_SETTINGS: ManualPaymentSettings = {
     "Return to CBC NEXUS and submit your transaction details.",
   ],
   available_methods: ["M-Pesa Send Money"],
-};
-
-export type ManualPaymentDataResult = {
-  payments: ManualPayment[];
-  plans: ManualPaymentPlan[];
-  settings: ManualPaymentSettings;
-  source: "edge" | "rls-fallback";
-  backendError?: string;
 };
 
 export function normalizeKenyanPhone(value: string): string | undefined {
@@ -152,56 +153,50 @@ export function extractErrorDetail(payload: unknown): string | null {
   return parts.length > 0 ? sanitizeDiagnosticText(parts.join(" · ")) : null;
 }
 
-async function invokeManualPayment(body: Record<string, unknown>) {
-  const { data, error } = await supabase.functions.invoke("manual-mpesa", { body });
-  if (error) {
-    if (error.context instanceof Response) {
-      const status = error.context.status;
-      const statusLabel = status > 0 ? `HTTP ${status}` : "";
-      if (!error.context.bodyUsed) {
-        const rawText = await error.context.clone().text().catch(() => "");
-        if (rawText.trim()) {
-          let parsed: unknown = null;
-          try {
-            parsed = JSON.parse(rawText);
-          } catch {
-            parsed = null;
-          }
-          const detail = extractErrorDetail(parsed) ?? sanitizeDiagnosticText(rawText);
-          if (detail) {
-            throw new Error(statusLabel ? `${detail} (${statusLabel})` : detail);
-          }
-        }
-      }
-      if (statusLabel) {
-        throw new Error(
-          `${sanitizeDiagnosticText(error.message || "Edge Function request failed.")} (${statusLabel})`,
-        );
-      }
-    }
-    const fallback = sanitizeDiagnosticText(
-      error.message || "Could not reach manual M-Pesa payment service.",
-    );
-    throw new Error(fallback);
+class RpcCallError extends Error {
+  code?: string | undefined;
+  constructor(message: string, code?: string | undefined) {
+    super(message);
+    this.code = code;
   }
+}
+
+function formatRpcError(
+  error: { message?: string; code?: string; details?: string; hint?: string },
+  rpcName: string,
+): RpcCallError {
+  if (error.code === "23505") {
+    return new RpcCallError("This M-Pesa transaction code has already been submitted.", error.code);
+  }
+  if (error.code === "PGRST202" || error.code === "42883") {
+    return new RpcCallError(
+      `Database function ${rpcName} is not installed yet. Run docs/manual-mpesa-rpc.sql in the Supabase SQL Editor. (code: ${error.code})`,
+      error.code,
+    );
+  }
+  const detail =
+    extractErrorDetail(error) ??
+    sanitizeDiagnosticText(error.message || `Payment RPC ${rpcName} failed.`);
+  return new RpcCallError(detail, error.code);
+}
+
+function parseRpcPayload(data: unknown, rpcName: string) {
   const parsed = responseSchema.safeParse(data);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const path = issue?.path.length ? ` at ${issue.path.join(".")}` : "";
-    throw new Error(
-      `The manual M-Pesa service returned an invalid response${path}.`,
-    );
+    throw new Error(`The payment database function ${rpcName} returned an invalid response${path}.`);
   }
   return parsed.data;
 }
 
 async function loadManualPaymentDataFromRls(
   adminRequest: boolean,
-  edgeError: string,
+  rpcErrorMessage: string,
 ): Promise<ManualPaymentDataResult> {
   const { data: userData, error: userError } = await supabase.auth.getUser();
   if (userError || !userData.user) {
-    throw new Error(edgeError);
+    throw new Error(rpcErrorMessage);
   }
   const userId = userData.user.id;
 
@@ -212,13 +207,11 @@ async function loadManualPaymentDataFromRls(
     .maybeSingle();
   if (settingsRes.error) {
     throw new Error(
-      `${edgeError} | Direct read failed: ${sanitizeDiagnosticText(settingsRes.error.message)}`,
+      `${rpcErrorMessage} | Direct read failed: ${sanitizeDiagnosticText(settingsRes.error.message)}`,
     );
   }
   if (!settingsRes.data) {
-    throw new Error(
-      `${edgeError} | manual_mpesa_settings has no singleton row (id = true).`,
-    );
+    throw new Error(`${rpcErrorMessage} | manual_mpesa_settings has no singleton row (id = true).`);
   }
 
   let plansQuery = supabase
@@ -239,12 +232,12 @@ async function loadManualPaymentDataFromRls(
   const [plansRes, paymentsRes] = await Promise.all([plansQuery, paymentsQuery]);
   if (plansRes.error) {
     throw new Error(
-      `${edgeError} | Direct plans read failed: ${sanitizeDiagnosticText(plansRes.error.message)}`,
+      `${rpcErrorMessage} | Direct plans read failed: ${sanitizeDiagnosticText(plansRes.error.message)}`,
     );
   }
   if (paymentsRes.error) {
     throw new Error(
-      `${edgeError} | Direct payments read failed: ${sanitizeDiagnosticText(paymentsRes.error.message)}`,
+      `${rpcErrorMessage} | Direct payments read failed: ${sanitizeDiagnosticText(paymentsRes.error.message)}`,
     );
   }
 
@@ -283,7 +276,7 @@ async function loadManualPaymentDataFromRls(
 
   const payments: ManualPayment[] = [];
   for (const row of rawRows) {
-    const candidate = {
+    const parsedPayment = paymentSchema.safeParse({
       id: row.id,
       payment_reference: row.payment_reference,
       student_id: row.student_id,
@@ -303,8 +296,7 @@ async function loadManualPaymentDataFromRls(
       rejection_reason: row.rejection_reason,
       reversal_reason: row.reversal_reason,
       receipt: receiptByPayment.get(row.id) ?? null,
-    };
-    const parsedPayment = paymentSchema.safeParse(candidate);
+    });
     if (parsedPayment.success) payments.push(parsedPayment.data);
   }
 
@@ -330,82 +322,105 @@ async function loadManualPaymentDataFromRls(
     plans,
     settings,
     source: "rls-fallback",
-    backendError: edgeError,
+    backendError: rpcErrorMessage,
   };
 }
 
 export async function getStudentManualPaymentData(): Promise<ManualPaymentDataResult> {
-  try {
-    const data = await invokeManualPayment({ action: "student-data" });
-    if (!data.payments || !data.plans || !data.settings) {
-      throw new Error("Manual payment information is incomplete.");
+  const { data, error } = await supabase.rpc("get_my_manual_mpesa_data");
+  if (error) {
+    const formatted = formatRpcError(error, "get_my_manual_mpesa_data");
+    if (formatted.code === "PGRST202" || formatted.code === "42883") {
+      return loadManualPaymentDataFromRls(false, formatted.message);
     }
-    return {
-      payments: data.payments,
-      plans: data.plans,
-      settings: data.settings,
-      source: "edge",
-    };
-  } catch (edgeError) {
-    const message =
-      edgeError instanceof Error
-        ? edgeError.message
-        : "Could not reach manual M-Pesa payment service.";
-    return loadManualPaymentDataFromRls(false, message);
+    throw formatted;
   }
+  const parsed = parseRpcPayload(data, "get_my_manual_mpesa_data");
+  if (!parsed.payments || !parsed.plans || !parsed.settings) {
+    throw new Error("Manual payment information is incomplete.");
+  }
+  return {
+    payments: parsed.payments,
+    plans: parsed.plans,
+    settings: parsed.settings,
+    source: "rpc",
+  };
 }
 
 export async function getAdminManualPaymentData(): Promise<ManualPaymentDataResult> {
-  try {
-    const data = await invokeManualPayment({ action: "admin-data" });
-    if (!data.payments || !data.plans || !data.settings) {
-      throw new Error("Manual payment information is incomplete.");
+  const { data, error } = await supabase.rpc("get_admin_manual_mpesa_data");
+  if (error) {
+    const formatted = formatRpcError(error, "get_admin_manual_mpesa_data");
+    if (formatted.code === "PGRST202" || formatted.code === "42883") {
+      return loadManualPaymentDataFromRls(true, formatted.message);
     }
-    return {
-      payments: data.payments,
-      plans: data.plans,
-      settings: data.settings,
-      source: "edge",
-    };
-  } catch (edgeError) {
-    const message =
-      edgeError instanceof Error
-        ? edgeError.message
-        : "Could not reach manual M-Pesa payment service.";
-    return loadManualPaymentDataFromRls(true, message);
+    throw formatted;
   }
+  const parsed = parseRpcPayload(data, "get_admin_manual_mpesa_data");
+  if (!parsed.payments || !parsed.plans || !parsed.settings) {
+    throw new Error("Manual payment information is incomplete.");
+  }
+  return {
+    payments: parsed.payments,
+    plans: parsed.plans,
+    settings: parsed.settings,
+    source: "rpc",
+  };
 }
 
 export async function submitManualPayment(input: {
   transactionCode: string;
-  amountKsh: number;
   senderPhone: string;
   planId: string;
   description: string;
-}) {
-  const data = await invokeManualPayment({ action: "submit", ...input });
-  if (!data.payment) throw new Error("The payment submission was not saved.");
-  return data.payment;
+}): Promise<ManualPayment> {
+  const normalizedPhone = normalizeKenyanPhone(input.senderPhone);
+  if (!normalizedPhone) {
+    throw new Error("Enter a valid Kenyan M-Pesa phone number (e.g. 0712345678 or 254712345678).");
+  }
+  // Amount and status ('pending') are strictly set by the database RPC.
+  const { data, error } = await supabase.rpc("submit_my_manual_mpesa_payment", {
+    _transaction_code: input.transactionCode.trim().toUpperCase(),
+    _sender_phone: normalizedPhone,
+    _plan_id: input.planId,
+    _description: input.description.trim() || null,
+  });
+  if (error) throw formatRpcError(error, "submit_my_manual_mpesa_payment");
+  const parsed = parseRpcPayload(data, "submit_my_manual_mpesa_payment");
+  if (!parsed.payment) throw new Error("The payment submission was not saved.");
+  return parsed.payment;
 }
 
 export async function reviewManualPayment(input: {
   paymentId: string;
   decision: "approve" | "reject";
   rejectionReason?: string;
-}) {
-  const data = await invokeManualPayment({ action: "review", ...input });
-  if (!data.payment) throw new Error("The payment review was not saved.");
-  return data.payment;
+}): Promise<ManualPayment> {
+  const { data, error } = await supabase.rpc("admin_review_manual_mpesa_payment", {
+    _payment_id: input.paymentId,
+    _decision: input.decision,
+    _rejection_reason: input.decision === "reject" ? input.rejectionReason?.trim() || null : null,
+  });
+  if (error) throw formatRpcError(error, "admin_review_manual_mpesa_payment");
+  const parsed = parseRpcPayload(data, "admin_review_manual_mpesa_payment");
+  if (!parsed.payment) throw new Error("The payment review was not saved.");
+  return parsed.payment;
 }
 
 export async function recordManualPaymentReversal(input: {
   paymentId: string;
   reversalStatus: "refunded" | "reversed";
   reason: string;
-}) {
-  const data = await invokeManualPayment({ action: "record-reversal", ...input });
-  if (!data.payment) throw new Error("The payment reversal was not saved.");
-  return data.payment;
+}): Promise<ManualPayment> {
+  const { data, error } = await supabase.rpc("admin_record_manual_mpesa_reversal", {
+    _payment_id: input.paymentId,
+    _status: input.reversalStatus,
+    _reason: input.reason.trim(),
+  });
+  if (error) throw formatRpcError(error, "admin_record_manual_mpesa_reversal");
+  const parsed = parseRpcPayload(data, "admin_record_manual_mpesa_reversal");
+  if (!parsed.payment) throw new Error("The payment reversal was not saved.");
+  return parsed.payment;
 }
 
 export async function saveManualPaymentSettings(input: {
@@ -418,6 +433,21 @@ export async function saveManualPaymentSettings(input: {
     duration_days: number;
     is_active: boolean;
   }>;
-}) {
-  await invokeManualPayment({ action: "save-settings", ...input });
+}): Promise<void> {
+  const normalizedNumber = normalizeKenyanPhone(input.settings.recipient_number);
+  if (!normalizedNumber) {
+    throw new Error("Enter a valid Kenyan M-Pesa recipient phone number.");
+  }
+  const cleanInstructions = input.settings.instructions
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const { data, error } = await supabase.rpc("admin_save_manual_mpesa_settings", {
+    _recipient_number: normalizedNumber,
+    _recipient_name: input.settings.recipient_name?.trim() || null,
+    _instructions: cleanInstructions,
+    _available_methods: input.settings.available_methods,
+    _plans: input.plans as unknown as Json,
+  });
+  if (error) throw formatRpcError(error, "admin_save_manual_mpesa_settings");
+  parseRpcPayload(data, "admin_save_manual_mpesa_settings");
 }

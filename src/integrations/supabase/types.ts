@@ -1727,6 +1727,40 @@ export type Database = {
           teacher_name: string
         }[]
       }
+      admin_record_manual_mpesa_reversal: {
+        Args: {
+          _payment_id: string
+          _reason: string
+          _status: string
+        }
+        Returns: Json
+      }
+      admin_review_manual_mpesa_payment: {
+        Args: {
+          _decision: string
+          _payment_id: string
+          _rejection_reason?: string | null
+        }
+        Returns: Json
+      }
+      admin_save_manual_mpesa_settings: {
+        Args: {
+          _available_methods: string[]
+          _instructions: string[]
+          _plans: Json
+          _recipient_name: string | null
+          _recipient_number: string
+        }
+        Returns: Json
+      }
+      get_admin_manual_mpesa_data: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_my_manual_mpesa_data: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       record_manual_mpesa_reversal: {
         Args: {
           _admin_id: string
@@ -1771,6 +1805,15 @@ export type Database = {
           _transaction_code: string
         }
         Returns: string
+      }
+      submit_my_manual_mpesa_payment: {
+        Args: {
+          _description?: string | null
+          _plan_id: string
+          _sender_phone: string
+          _transaction_code: string
+        }
+        Returns: Json
       }
     }
     Enums: {
