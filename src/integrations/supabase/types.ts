@@ -711,6 +711,166 @@ export type Database = {
           },
         ]
       }
+      manual_mpesa_payments: {
+        Row: {
+          amount_ksh: number
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          description: string | null
+          duration_days_snapshot: number
+          id: string
+          payment_reference: string
+          plan_id: string
+          plan_name_snapshot: string
+          recipient_phone_snapshot: string
+          rejection_reason: string | null
+          reversal_reason: string | null
+          sender_phone: string
+          status: string
+          student_id: string
+          transaction_code: string
+          verified_amount_ksh: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_ksh: number
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          description?: string | null
+          duration_days_snapshot: number
+          id?: string
+          payment_reference: string
+          plan_id: string
+          plan_name_snapshot: string
+          recipient_phone_snapshot: string
+          rejection_reason?: string | null
+          reversal_reason?: string | null
+          sender_phone: string
+          status?: string
+          student_id: string
+          transaction_code: string
+          verified_amount_ksh?: number | null
+        }
+        Update: {
+          amount_ksh?: number
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          description?: string | null
+          duration_days_snapshot?: number
+          id?: string
+          payment_reference?: string
+          plan_id?: string
+          plan_name_snapshot?: string
+          recipient_phone_snapshot?: string
+          rejection_reason?: string | null
+          reversal_reason?: string | null
+          sender_phone?: string
+          status?: string
+          student_id?: string
+          transaction_code?: string
+          verified_amount_ksh?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "manual_mpesa_payments_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "manual_mpesa_payments_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "manual_mpesa_payments_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      manual_mpesa_receipts: {
+        Row: {
+          created_at: string
+          current_status: string
+          details: NonNullable<Json>
+          id: string
+          payment_id: string
+          receipt_number: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          current_status?: string
+          details: NonNullable<Json>
+          id?: string
+          payment_id: string
+          receipt_number: string
+          student_id: string
+        }
+        Update: {
+          created_at?: string
+          current_status?: string
+          details?: NonNullable<Json>
+          id?: string
+          payment_id?: string
+          receipt_number?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "manual_mpesa_receipts_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: true
+            referencedRelation: "manual_mpesa_payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "manual_mpesa_receipts_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      manual_mpesa_settings: {
+        Row: {
+          available_methods: string[]
+          id: boolean
+          instructions: string[]
+          recipient_name: string | null
+          recipient_number: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          available_methods?: string[]
+          id?: boolean
+          instructions?: string[]
+          recipient_name?: string | null
+          recipient_number?: string
+          updated_at?: string
+        }
+        Update: {
+          available_methods?: string[]
+          id?: boolean
+          instructions?: string[]
+          recipient_name?: string | null
+          recipient_number?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       mpesa_transactions: {
         Row: {
           amount_ksh: number
@@ -1121,12 +1281,47 @@ export type Database = {
           },
         ]
       }
+      subscription_plans: {
+        Row: {
+          created_at: string
+          description: string | null
+          duration_days: number
+          id: string
+          is_active: boolean
+          name: string
+          price_ksh: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          duration_days: number
+          id?: string
+          is_active?: boolean
+          name: string
+          price_ksh: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          duration_days?: number
+          id?: string
+          is_active?: boolean
+          name?: string
+          price_ksh?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       subscriptions: {
         Row: {
           amount_ksh: number
           created_at: string
           expires_at: string
           id: string
+          manual_payment_id: string | null
           plan: string
           starts_at: string
           status: string
@@ -1139,6 +1334,7 @@ export type Database = {
           created_at?: string
           expires_at: string
           id?: string
+          manual_payment_id?: string | null
           plan?: string
           starts_at?: string
           status?: string
@@ -1150,6 +1346,7 @@ export type Database = {
           created_at?: string
           expires_at?: string
           id?: string
+          manual_payment_id?: string | null
           plan?: string
           starts_at?: string
           status?: string
@@ -1157,6 +1354,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "subscriptions_manual_payment_id_fkey"
+            columns: ["manual_payment_id"]
+            isOneToOne: false
+            referencedRelation: "manual_mpesa_payments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "subscriptions_transaction_id_fkey"
             columns: ["transaction_id"]
@@ -1523,9 +1727,50 @@ export type Database = {
           teacher_name: string
         }[]
       }
+      record_manual_mpesa_reversal: {
+        Args: {
+          _admin_id: string
+          _payment_id: string
+          _reason: string
+          _status: string
+        }
+        Returns: undefined
+      }
+      review_manual_mpesa_payment: {
+        Args: {
+          _admin_id: string
+          _decision: string
+          _payment_id: string
+          _rejection_reason: string
+        }
+        Returns: undefined
+      }
+      save_manual_mpesa_settings: {
+        Args: {
+          _admin_id: string
+          _available_methods: string[]
+          _instructions: string[]
+          _plans: Json
+          _recipient_name: string
+          _recipient_number: string
+        }
+        Returns: undefined
+      }
       submit_assignment: {
         Args: { _answer: string; _assignment_id: string }
         Returns: undefined
+      }
+      submit_manual_mpesa_payment: {
+        Args: {
+          _amount_ksh: number
+          _description: string
+          _payment_reference: string
+          _plan_id: string
+          _sender_phone: string
+          _student_id: string
+          _transaction_code: string
+        }
+        Returns: string
       }
     }
     Enums: {
