@@ -40,12 +40,18 @@ const STATUS_CLASS: Record<ManualPayment["status"], string> = {
 
 function AdminBillingPage() {
   const queryClient = useQueryClient();
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["manual-mpesa", "admin"],
     queryFn: getAdminManualPaymentData,
     retry: false,
   });
   const payments = data?.payments ?? [];
+  const backendErrorMessage =
+    error instanceof Error
+      ? error.message
+      : error
+        ? "Could not load manual payments."
+        : data?.backendError ?? null;
   const [filter, setFilter] = useState<PaymentFilter>("pending");
   const [search, setSearch] = useState("");
   const [details, setDetails] = useState<ManualPayment | null>(null);
@@ -151,14 +157,25 @@ function AdminBillingPage() {
         </Button>
       }
     >
-      {error ? (
-        <Panel title="Manual payment backend is not ready">
-          <p className="text-sm text-destructive">
-            {error instanceof Error ? error.message : "Could not load manual payments."}
-          </p>
+      {backendErrorMessage ? (
+        <Panel title={error ? "Manual payment backend error" : "Payment verification service warning"}>
+          <p className="break-words text-sm text-destructive">{backendErrorMessage}</p>
           <p className="mt-2 text-xs text-muted-foreground">
-            Lovable must configure the manual-payment tables and secure review operations before this dashboard can read or change payment records.
+            {error
+              ? "Payment records and approvals are paused until the manual-payment backend responds successfully."
+              : "Showing live payment history directly from your database. Approving, rejecting, or reversing still requires the manual-mpesa Edge Function."}
           </p>
+          <div className="mt-4">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isFetching}
+              onClick={() => void refetch()}
+            >
+              {isFetching ? "Retrying…" : "Retry"}
+            </Button>
+          </div>
         </Panel>
       ) : null}
 

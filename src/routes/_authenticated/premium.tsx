@@ -20,8 +20,8 @@ import {
 } from "@/components/ui/dialog";
 import { appHead } from "@/lib/app-head";
 import {
-  DEFAULT_MANUAL_PAYMENT_SETTINGS,
   getStudentManualPaymentData,
+  normalizeKenyanPhone,
   submitManualPayment,
 } from "@/lib/manual-mpesa.functions";
 import type { ManualPayment, ManualPaymentReceipt } from "@/lib/manual-mpesa.functions";
@@ -44,14 +44,19 @@ const STATUS_CLASS: Record<ManualPayment["status"], string> = {
 
 function PremiumPage() {
   const queryClient = useQueryClient();
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["manual-mpesa", "student"],
     queryFn: getStudentManualPaymentData,
     retry: false,
   });
-  const settings = data?.settings ?? DEFAULT_MANUAL_PAYMENT_SETTINGS;
+  const settings = data?.settings ?? null;
   const plans = data?.plans.filter((plan) => plan.is_active) ?? [];
-  const paymentMethodAvailable = settings.available_methods.includes("M-Pesa Send Money");
+  const recipientNumber = settings?.recipient_number.trim() ?? "";
+  const paymentMethodAvailable = Boolean(
+    settings &&
+      recipientNumber &&
+      settings.available_methods.includes("M-Pesa Send Money"),
+  );
   const [selectedPlanId, setSelectedPlanId] = useState("");
   const [transactionCode, setTransactionCode] = useState("");
   const [amount, setAmount] = useState("");
@@ -62,10 +67,31 @@ function PremiumPage() {
 
   const selectedPlan = plans.find((plan) => plan.id === selectedPlanId) ?? plans[0];
   const payments = data?.payments ?? [];
+  const [autoFilledPlanId, setAutoFilledPlanId] = useState("");
+  const backendErrorMessage =
+    error instanceof Error
+      ? error.message
+      : error
+        ? "Could not load manual payment details."
+        : data?.backendError ?? null;
+  const submitDisabledReason = isLoading
+    ? "Loading active plans and recipient details…"
+    : error || !settings
+      ? "Payment settings could not be loaded yet."
+      : plans.length === 0
+        ? "No active subscription plan exists yet. Activate a plan in Admin > Settings or SQL."
+        : !recipientNumber
+          ? "No M-Pesa recipient number is configured in manual_mpesa_settings."
+          : !settings.available_methods.includes("M-Pesa Send Money")
+            ? "M-Pesa Send Money is turned off in manual_mpesa_settings."
+            : null;
 
   useEffect(() => {
-    if (selectedPlan && !amount) setAmount(String(selectedPlan.price_ksh));
-  }, [amount, selectedPlan]);
+    if (selectedPlan && selectedPlan.id !== autoFilledPlanId) {
+      setAmount(String(selectedPlan.price_ksh));
+      setAutoFilledPlanId(selectedPlan.id);
+    }
+  }, [autoFilledPlanId, selectedPlan]);
 
   const submit = useMutation({
     mutationFn: submitManualPayment,
@@ -81,8 +107,9 @@ function PremiumPage() {
   });
 
   async function copyNumber() {
+    if (!recipientNumber) return;
     try {
-      await navigator.clipboard.writeText(settings.recipient_number);
+      await navigator.clipboard.writeText(recipientNumber);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -96,15 +123,31 @@ function PremiumPage() {
       toast.error("There are no active subscription plans available.");
       return;
     }
+    const normalizedCode = transactionCode.trim().toUpperCase();
+    if (!/^[A-Z0-9]{8,12}$/.test(normalizedCode)) {
+      toast.error("Enter a valid M-Pesa transaction code (8–12 letters or digits).");
+      return;
+    }
+    const normalizedPhone = normalizeKenyanPhone(senderPhone);
+    if (!normalizedPhone) {
+      toast.error("Enter a valid Kenyan M-Pesa phone number (e.g. 0712345678 or 254712345678).");
+      return;
+    }
     const amountKsh = Number(amount);
     if (!Number.isSafeInteger(amountKsh) || amountKsh <= 0) {
       toast.error("Enter the amount you sent in whole Kenyan shillings.");
       return;
     }
+    if (amountKsh !== selectedPlan.price_ksh) {
+      toast.error(
+        `Amount must match the selected ${selectedPlan.name} price (${formatKsh(selectedPlan.price_ksh)}).`,
+      );
+      return;
+    }
     submit.mutate({
-      transactionCode: transactionCode.trim().toUpperCase(),
+      transactionCode: normalizedCode,
       amountKsh,
-      senderPhone: senderPhone.trim(),
+      senderPhone: normalizedPhone,
       planId: selectedPlan.id,
       description: description.trim(),
     });
@@ -115,14 +158,25 @@ function PremiumPage() {
       title="M-Pesa subscription payment"
       intro="Pay with M-Pesa Send Money. Every submission stays pending until an administrator manually verifies the transaction."
     >
-      {error ? (
-        <Panel title="Payment service unavailable">
-          <p className="text-sm text-destructive">
-            {error instanceof Error ? error.message : "Could not load manual payment details."}
-          </p>
+      {backendErrorMessage ? (
+        <Panel title={error ? "Payment service unavailable" : "Payment verification service warning"}>
+          <p className="break-words text-sm text-destructive">{backendErrorMessage}</p>
           <p className="mt-2 text-xs text-muted-foreground">
-            The manual-payment database and secure backend operations must be configured before submissions can be accepted.
+            {error
+              ? "Payment recipient details are hidden until live data responds so you never send money to an unverified number."
+              : "Live plans and recipient details were loaded directly from your database. Submitting a payment still runs through the manual-mpesa Edge Function."}
           </p>
+          <div className="mt-4">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isFetching}
+              onClick={() => void refetch()}
+            >
+              {isFetching ? "Retrying…" : "Retry"}
+            </Button>
+          </div>
         </Panel>
       ) : null}
 
@@ -144,6 +198,7 @@ function PremiumPage() {
                     type="button"
                     onClick={() => {
                       setSelectedPlanId(plan.id);
+                      setAutoFilledPlanId(plan.id);
                       setAmount(String(plan.price_ksh));
                     }}
                     className={`rounded-2xl border p-4 text-left transition-colors ${
@@ -175,7 +230,13 @@ function PremiumPage() {
         </Panel>
 
         <Panel title="Pay by M-Pesa Send Money" subtitle="Never share your M-Pesa PIN with anyone">
-          {paymentMethodAvailable ? (
+          {isLoading ? (
+            <p className="py-5 text-sm text-muted-foreground">Loading M-Pesa recipient details…</p>
+          ) : error || !settings ? (
+            <p className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+              Recipient number and name could not be loaded. Use Retry above after resolving the payment service error.
+            </p>
+          ) : paymentMethodAvailable ? (
             <>
               <ol className="grid gap-2.5 text-sm text-muted-foreground">
                 {settings.instructions.map((instruction, index) => (
@@ -183,7 +244,7 @@ function PremiumPage() {
                     <span className="grid size-6 shrink-0 place-items-center rounded-full bg-lilac/15 text-xs font-semibold text-lilac">
                       {index + 1}
                     </span>
-                    <span className="pt-0.5">{instruction.replace("shown below", settings.recipient_number)}</span>
+                    <span className="pt-0.5">{instruction.replace("shown below", recipientNumber)}</span>
                   </li>
                 ))}
               </ol>
@@ -193,7 +254,7 @@ function PremiumPage() {
                   <p className="mt-1 text-sm font-medium">{settings.recipient_name}</p>
                 ) : null}
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xl font-bold tracking-wide">{settings.recipient_number}</span>
+                  <span className="font-mono text-xl font-bold tracking-wide">{recipientNumber}</span>
                   <Button type="button" size="sm" variant="outline" onClick={() => void copyNumber()}>
                     {copied ? <Check className="mr-1.5 size-4" /> : <Copy className="mr-1.5 size-4" />}
                     {copied ? "Copied" : "Copy number"}
@@ -206,7 +267,9 @@ function PremiumPage() {
             </>
           ) : (
             <p className="rounded-xl border border-amber-accent/30 bg-amber-accent/10 p-4 text-sm text-amber-accent">
-              M-Pesa Send Money is temporarily unavailable. Contact an administrator for assistance.
+              {recipientNumber
+                ? "M-Pesa Send Money is temporarily unavailable. Contact an administrator for assistance."
+                : "M-Pesa recipient number and payment method have not been configured by an administrator yet."}
             </p>
           )}
         </Panel>
@@ -222,7 +285,10 @@ function PremiumPage() {
               onChange={(event) => {
                 const plan = plans.find((item) => item.id === event.target.value);
                 setSelectedPlanId(event.target.value);
-                if (plan) setAmount(String(plan.price_ksh));
+                if (plan) {
+                  setAutoFilledPlanId(plan.id);
+                  setAmount(String(plan.price_ksh));
+                }
               }}
               required
               disabled={plans.length === 0}
@@ -291,18 +357,22 @@ function PremiumPage() {
               className="bg-background/60"
             />
           </div>
-          <div className="flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:flex-wrap sm:items-center">
             <Button
               type="submit"
               variant="hero"
-              disabled={submit.isPending || plans.length === 0 || !paymentMethodAvailable}
+              disabled={submit.isPending || Boolean(submitDisabledReason)}
             >
               {submit.isPending ? "Submitting…" : "Submit for verification"}
             </Button>
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <ShieldCheck className="size-4 text-emerald-accent" aria-hidden />
-              Access is not activated from a submitted transaction code.
-            </p>
+            {submitDisabledReason ? (
+              <p className="text-xs text-amber-accent">{submitDisabledReason}</p>
+            ) : (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <ShieldCheck className="size-4 text-emerald-accent" aria-hidden />
+                Access is not activated from a submitted transaction code.
+              </p>
+            )}
           </div>
         </form>
       </Panel>

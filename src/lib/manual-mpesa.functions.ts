@@ -94,47 +94,286 @@ export const DEFAULT_MANUAL_PAYMENT_SETTINGS: ManualPaymentSettings = {
   available_methods: ["M-Pesa Send Money"],
 };
 
+export type ManualPaymentDataResult = {
+  payments: ManualPayment[];
+  plans: ManualPaymentPlan[];
+  settings: ManualPaymentSettings;
+  source: "edge" | "rls-fallback";
+  backendError?: string;
+};
+
+export function normalizeKenyanPhone(value: string): string | undefined {
+  const phone = value.trim().replace(/[\s()+-]/g, "");
+  if (/^(?:0[17]\d{8}|254[17]\d{8})$/.test(phone)) return phone;
+  return undefined;
+}
+
+export function sanitizeDiagnosticText(value: string): string {
+  return value
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [redacted]")
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}\b/g, "[redacted-jwt]")
+    .replace(/\bsb_secret_[A-Za-z0-9_-]+\b/gi, "[redacted-key]")
+    .replace(
+      /\b(apikey|api_key|secret|service_role_key|access_token|refresh_token)=([^&\s]+)/gi,
+      "$1=[redacted]",
+    )
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 420);
+}
+
+export function extractErrorDetail(payload: unknown): string | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const record = payload as Record<string, unknown>;
+  const parts: string[] = [];
+  const primary = [
+    record["error"],
+    record["message"],
+    record["msg"],
+    record["error_description"],
+  ].find((item): item is string => typeof item === "string" && item.trim().length > 0);
+  if (primary) parts.push(primary.trim());
+  const code = record["code"];
+  if ((typeof code === "string" || typeof code === "number") && String(code).trim()) {
+    parts.push(`code: ${String(code).trim()}`);
+  }
+  const step = record["step"];
+  if (typeof step === "string" && step.trim()) {
+    parts.push(`step: ${step.trim()}`);
+  }
+  const details = record["details"];
+  if (typeof details === "string" && details.trim()) {
+    parts.push(details.trim());
+  }
+  const hint = record["hint"];
+  if (typeof hint === "string" && hint.trim()) {
+    parts.push(`hint: ${hint.trim()}`);
+  }
+  return parts.length > 0 ? sanitizeDiagnosticText(parts.join(" · ")) : null;
+}
+
 async function invokeManualPayment(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke("manual-mpesa", { body });
   if (error) {
     if (error.context instanceof Response) {
-      const responseBody: unknown = await error.context.clone().json().catch(() => null);
-      if (typeof responseBody === "object" && responseBody !== null && "error" in responseBody) {
-        const message = (responseBody as { error?: unknown }).error;
-        if (typeof message === "string") throw new Error(message);
+      const status = error.context.status;
+      const statusLabel = status > 0 ? `HTTP ${status}` : "";
+      if (!error.context.bodyUsed) {
+        const rawText = await error.context.clone().text().catch(() => "");
+        if (rawText.trim()) {
+          let parsed: unknown = null;
+          try {
+            parsed = JSON.parse(rawText);
+          } catch {
+            parsed = null;
+          }
+          const detail = extractErrorDetail(parsed) ?? sanitizeDiagnosticText(rawText);
+          if (detail) {
+            throw new Error(statusLabel ? `${detail} (${statusLabel})` : detail);
+          }
+        }
+      }
+      if (statusLabel) {
+        throw new Error(
+          `${sanitizeDiagnosticText(error.message || "Edge Function request failed.")} (${statusLabel})`,
+        );
       }
     }
-    throw new Error(error.message || "Could not reach manual M-Pesa payment service.");
+    const fallback = sanitizeDiagnosticText(
+      error.message || "Could not reach manual M-Pesa payment service.",
+    );
+    throw new Error(fallback);
   }
   const parsed = responseSchema.safeParse(data);
   if (!parsed.success) {
-    throw new Error("The manual M-Pesa service returned an invalid response.");
+    const issue = parsed.error.issues[0];
+    const path = issue?.path.length ? ` at ${issue.path.join(".")}` : "";
+    throw new Error(
+      `The manual M-Pesa service returned an invalid response${path}.`,
+    );
   }
   return parsed.data;
 }
 
-export async function getStudentManualPaymentData(): Promise<{
-  payments: ManualPayment[];
-  plans: ManualPaymentPlan[];
-  settings: ManualPaymentSettings;
-}> {
-  const data = await invokeManualPayment({ action: "student-data" });
-  if (!data.payments || !data.plans || !data.settings) {
-    throw new Error("Manual payment information is incomplete.");
+async function loadManualPaymentDataFromRls(
+  adminRequest: boolean,
+  edgeError: string,
+): Promise<ManualPaymentDataResult> {
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    throw new Error(edgeError);
   }
-  return { payments: data.payments, plans: data.plans, settings: data.settings };
+  const userId = userData.user.id;
+
+  const settingsRes = await supabase
+    .from("manual_mpesa_settings")
+    .select("recipient_number, recipient_name, instructions, available_methods")
+    .eq("id", true)
+    .maybeSingle();
+  if (settingsRes.error) {
+    throw new Error(
+      `${edgeError} | Direct read failed: ${sanitizeDiagnosticText(settingsRes.error.message)}`,
+    );
+  }
+  if (!settingsRes.data) {
+    throw new Error(
+      `${edgeError} | manual_mpesa_settings has no singleton row (id = true).`,
+    );
+  }
+
+  let plansQuery = supabase
+    .from("subscription_plans")
+    .select("id, name, description, price_ksh, duration_days, is_active")
+    .order("price_ksh", { ascending: true });
+  if (!adminRequest) plansQuery = plansQuery.eq("is_active", true);
+
+  let paymentsQuery = supabase
+    .from("manual_mpesa_payments")
+    .select(
+      "id, payment_reference, student_id, transaction_code, amount_ksh, sender_phone, plan_id, plan_name_snapshot, description, status, created_at, approved_by, approved_at, verified_amount_ksh, rejection_reason, reversal_reason",
+    )
+    .order("created_at", { ascending: false })
+    .limit(adminRequest ? 500 : 100);
+  if (!adminRequest) paymentsQuery = paymentsQuery.eq("student_id", userId);
+
+  const [plansRes, paymentsRes] = await Promise.all([plansQuery, paymentsQuery]);
+  if (plansRes.error) {
+    throw new Error(
+      `${edgeError} | Direct plans read failed: ${sanitizeDiagnosticText(plansRes.error.message)}`,
+    );
+  }
+  if (paymentsRes.error) {
+    throw new Error(
+      `${edgeError} | Direct payments read failed: ${sanitizeDiagnosticText(paymentsRes.error.message)}`,
+    );
+  }
+
+  const rawRows = paymentsRes.data ?? [];
+  const paymentIds = rawRows.map((row) => row.id);
+  const receiptsRes =
+    paymentIds.length === 0
+      ? { data: [], error: null }
+      : await (adminRequest
+          ? supabase
+              .from("manual_mpesa_receipts")
+              .select("id, payment_id, receipt_number, student_id, current_status, details, created_at")
+              .in("payment_id", paymentIds)
+              .limit(paymentIds.length)
+          : supabase
+              .from("manual_mpesa_receipts")
+              .select("id, payment_id, receipt_number, student_id, current_status, details, created_at")
+              .eq("student_id", userId)
+              .in("payment_id", paymentIds)
+              .limit(paymentIds.length));
+
+  const receiptByPayment = new Map<string, ManualPaymentReceipt>();
+  for (const row of receiptsRes.data ?? []) {
+    const parsedReceipt = receiptSchema.safeParse(row);
+    if (parsedReceipt.success) {
+      receiptByPayment.set(parsedReceipt.data.payment_id, parsedReceipt.data);
+    }
+  }
+
+  const planById = new Map((plansRes.data ?? []).map((plan) => [plan.id, plan.name]));
+  const plans: ManualPaymentPlan[] = [];
+  for (const row of plansRes.data ?? []) {
+    const parsedPlan = planSchema.safeParse(row);
+    if (parsedPlan.success) plans.push(parsedPlan.data);
+  }
+
+  const payments: ManualPayment[] = [];
+  for (const row of rawRows) {
+    const candidate = {
+      id: row.id,
+      payment_reference: row.payment_reference,
+      student_id: row.student_id,
+      student_name: null,
+      student_username: null,
+      transaction_code: row.transaction_code,
+      amount_ksh: row.amount_ksh,
+      sender_phone: row.sender_phone,
+      plan_id: row.plan_id,
+      plan_name: planById.get(row.plan_id) ?? row.plan_name_snapshot ?? null,
+      description: row.description,
+      status: row.status,
+      created_at: row.created_at,
+      approved_by: row.approved_by,
+      approved_at: row.approved_at,
+      verified_amount_ksh: row.verified_amount_ksh,
+      rejection_reason: row.rejection_reason,
+      reversal_reason: row.reversal_reason,
+      receipt: receiptByPayment.get(row.id) ?? null,
+    };
+    const parsedPayment = paymentSchema.safeParse(candidate);
+    if (parsedPayment.success) payments.push(parsedPayment.data);
+  }
+
+  const settings: ManualPaymentSettings = {
+    recipient_number:
+      typeof settingsRes.data.recipient_number === "string"
+        ? settingsRes.data.recipient_number
+        : "",
+    recipient_name:
+      typeof settingsRes.data.recipient_name === "string"
+        ? settingsRes.data.recipient_name
+        : null,
+    instructions: Array.isArray(settingsRes.data.instructions)
+      ? settingsRes.data.instructions
+      : [],
+    available_methods: Array.isArray(settingsRes.data.available_methods)
+      ? settingsRes.data.available_methods
+      : [],
+  };
+
+  return {
+    payments,
+    plans,
+    settings,
+    source: "rls-fallback",
+    backendError: edgeError,
+  };
 }
 
-export async function getAdminManualPaymentData(): Promise<{
-  payments: ManualPayment[];
-  plans: ManualPaymentPlan[];
-  settings: ManualPaymentSettings;
-}> {
-  const data = await invokeManualPayment({ action: "admin-data" });
-  if (!data.payments || !data.plans || !data.settings) {
-    throw new Error("Manual payment information is incomplete.");
+export async function getStudentManualPaymentData(): Promise<ManualPaymentDataResult> {
+  try {
+    const data = await invokeManualPayment({ action: "student-data" });
+    if (!data.payments || !data.plans || !data.settings) {
+      throw new Error("Manual payment information is incomplete.");
+    }
+    return {
+      payments: data.payments,
+      plans: data.plans,
+      settings: data.settings,
+      source: "edge",
+    };
+  } catch (edgeError) {
+    const message =
+      edgeError instanceof Error
+        ? edgeError.message
+        : "Could not reach manual M-Pesa payment service.";
+    return loadManualPaymentDataFromRls(false, message);
   }
-  return { payments: data.payments, plans: data.plans, settings: data.settings };
+}
+
+export async function getAdminManualPaymentData(): Promise<ManualPaymentDataResult> {
+  try {
+    const data = await invokeManualPayment({ action: "admin-data" });
+    if (!data.payments || !data.plans || !data.settings) {
+      throw new Error("Manual payment information is incomplete.");
+    }
+    return {
+      payments: data.payments,
+      plans: data.plans,
+      settings: data.settings,
+      source: "edge",
+    };
+  } catch (edgeError) {
+    const message =
+      edgeError instanceof Error
+        ? edgeError.message
+        : "Could not reach manual M-Pesa payment service.";
+    return loadManualPaymentDataFromRls(true, message);
+  }
 }
 
 export async function submitManualPayment(input: {

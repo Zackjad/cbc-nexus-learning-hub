@@ -53,6 +53,17 @@ function AdminSettingsPage() {
     DEFAULT_MANUAL_PAYMENT_SETTINGS,
   );
   const [plans, setPlans] = useState<ManualPaymentPlan[]>([]);
+  const manualBackendError =
+    manualData.error instanceof Error
+      ? manualData.error.message
+      : manualData.error
+        ? "Manual payment settings are not available."
+        : manualData.data?.backendError ?? null;
+  const manualSettingsReady =
+    Boolean(manualData.data) &&
+    manualData.data?.source !== "rls-fallback" &&
+    !manualData.error &&
+    !manualData.isLoading;
 
   useEffect(() => {
     setPlatformName(settings.platform_name);
@@ -211,6 +222,26 @@ function AdminSettingsPage() {
           title="Manual M-Pesa recipient"
           subtitle="Students are instructed to use Send Money. Confirm the registered name against the M-Pesa account."
         >
+          {manualBackendError ? (
+            <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 p-4">
+              <p className="break-words text-sm text-destructive">{manualBackendError}</p>
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                {manualData.data?.source === "rls-fallback"
+                  ? "Showing live settings from your database (read-only). Editing is paused until the manual-mpesa Edge Function responds."
+                  : "Editing is disabled until live settings load so fallback values cannot overwrite your database."}
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="mt-3"
+                disabled={manualData.isFetching}
+                onClick={() => void manualData.refetch()}
+              >
+                {manualData.isFetching ? "Retrying…" : "Retry"}
+              </Button>
+            </div>
+          ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor="manual-mpesa-number">Recipient phone number</Label>
@@ -222,6 +253,7 @@ function AdminSettingsPage() {
                 onChange={(event) =>
                   setPaymentSettings((current) => ({ ...current, recipient_number: event.target.value }))
                 }
+                disabled={!manualSettingsReady}
                 required
                 className="bg-background/60 font-mono"
               />
@@ -237,6 +269,7 @@ function AdminSettingsPage() {
                     recipient_name: event.target.value || null,
                   }))
                 }
+                disabled={!manualSettingsReady}
                 maxLength={120}
                 placeholder="Set only after verifying the registered name"
                 className="bg-background/60"
@@ -254,6 +287,7 @@ function AdminSettingsPage() {
                     instructions: event.target.value.split("\n"),
                   }))
                 }
+                disabled={!manualSettingsReady}
                 className="bg-background/60"
               />
             </div>
@@ -269,6 +303,7 @@ function AdminSettingsPage() {
                       available_methods: event.target.checked ? ["M-Pesa Send Money"] : [],
                     }))
                   }
+                  disabled={!manualSettingsReady}
                   className="size-4 accent-purple-500"
                 />
                 M-Pesa Send Money
@@ -288,6 +323,7 @@ function AdminSettingsPage() {
               type="button"
               size="sm"
               variant="outline"
+              disabled={!manualSettingsReady}
               onClick={() =>
                 setPlans((current) => [
                   ...current,
@@ -397,14 +433,14 @@ function AdminSettingsPage() {
           <Button
             type="submit"
             variant="hero"
-            disabled={!configured || savePaymentSettings.isPending || plans.length === 0}
+            disabled={!configured || !manualSettingsReady || savePaymentSettings.isPending || plans.length === 0}
           >
             <Save className="mr-1.5 size-4" />
             {savePaymentSettings.isPending ? "Saving…" : "Save payment settings"}
           </Button>
-          {manualData.error ? (
+          {manualBackendError ? (
             <span className="text-xs text-muted-foreground">
-              Apply the manual-payment database setup through Lovable before saving these settings.
+              Resolve the error above and click Retry before saving these settings.
             </span>
           ) : null}
         </div>
