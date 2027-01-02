@@ -144,7 +144,7 @@ export async function verifyPaystackWebhookSignature(
     false,
     ["sign"],
   );
-  const digest = new Uint8Array(await crypto.subtle.sign("HMAC", key, rawBody));
+  const digest = new Uint8Array(await crypto.subtle.sign("HMAC", key, new Uint8Array(rawBody)));
   const expected = bytesToHex(digest);
   return constantTimeHexMatch(signatureHeader.toLowerCase(), expected);
 }

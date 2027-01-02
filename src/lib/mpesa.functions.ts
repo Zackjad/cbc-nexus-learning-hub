@@ -59,7 +59,7 @@ export type MpesaInitiateResult =
       ok: false;
       configured: boolean;
       error: string;
-      missingVars?: string[];
+      missingVars?: string[] | undefined;
     };
 
 export type MpesaStatusResult =

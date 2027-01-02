@@ -69,7 +69,8 @@ function AdminCurriculumPage() {
   );
   const [trainingCourses, setTrainingCourses] = useState(selectedCareerTrack.courses.join("\n"));
 
-  const loadCareerDraft = useCallback((record: CareerPathway | null = savedCareerTrack) => {
+  const loadCareerDraft = useCallback(
+    (record: CareerPathway | null | undefined = savedCareerTrack) => {
     const source = record === null ? undefined : record;
     setCareerPathway(source?.pathway_name ?? selectedCareerTrack.pathway);
     setCareerTitle(source?.career_title ?? selectedCareerTrack.name);
@@ -91,7 +92,9 @@ function AdminCurriculumPage() {
         .filter(Boolean) ?? selectedCareerTrack.courses
       ).join("\n"),
     );
-  }, [savedCareerTrack, selectedCareerTrack]);
+    },
+    [savedCareerTrack, selectedCareerTrack],
+  );
 
   useEffect(() => {
     loadCareerDraft();

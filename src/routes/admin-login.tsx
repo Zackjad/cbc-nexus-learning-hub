@@ -13,6 +13,7 @@ import { describeAuthError } from "@/lib/auth-errors";
 import { fieldErrors, loginSchema, type FieldErrors } from "@/lib/auth-schemas";
 
 export const Route = createFileRoute("/admin-login")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Admin Sign In — CBC NEXUS" },

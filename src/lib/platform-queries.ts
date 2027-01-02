@@ -21,6 +21,10 @@ type DynamicClient = {
       limit: (n: number) => GenericQueryResult<unknown[]>;
     };
     insert: (row: Record<string, unknown>) => GenericQueryResult<unknown>;
+    upsert: (
+      row: Record<string, unknown>,
+      options?: { onConflict?: string },
+    ) => GenericQueryResult<unknown>;
     update: (row: Record<string, unknown>) => {
       eq: (col: string, val: unknown) => GenericQueryResult<unknown>;
     };
