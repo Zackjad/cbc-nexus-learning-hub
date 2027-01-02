@@ -1,292 +1,383 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { format } from "date-fns";
-import { Check, Crown, Receipt, ShieldCheck, Smartphone } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { Check, Copy, Crown, Receipt, ShieldCheck } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { AppPage, EmptyState, Panel } from "@/components/app/parts";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { isSupabaseConfigured } from "@/integrations/supabase/client";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { appHead } from "@/lib/app-head";
 import {
-  checkMpesaStkStatus,
-  getMpesaConfigStatus,
-  initiateMpesaStkPush,
-} from "@/lib/mpesa.functions";
-import {
-  DEFAULT_PLATFORM_SETTINGS,
-  formatKsh,
-  mpesaTransactionsQuery,
-  platformSettingsQuery,
-} from "@/lib/platform-queries";
-import { cn } from "@/lib/utils";
+  DEFAULT_MANUAL_PAYMENT_SETTINGS,
+  getStudentManualPaymentData,
+  submitManualPayment,
+} from "@/lib/manual-mpesa.functions";
+import type { ManualPayment, ManualPaymentReceipt } from "@/lib/manual-mpesa.functions";
+import { formatKsh } from "@/lib/platform-queries";
+import { PaymentReceipt } from "@/components/app/payment-receipt";
 
 export const Route = createFileRoute("/_authenticated/premium")({
   staticData: { sitemap: false },
-  head: () => appHead("Premium Membership — KSh 100", "Upgrade with verified M-Pesa payment."),
+  head: () => appHead("M-Pesa Payments", "Pay by M-Pesa Send Money and submit for manual verification."),
   component: PremiumPage,
 });
 
-const FREE_FEATURES = [
-  "Basic CBC learning materials",
-  "Selected quizzes & assessments",
-  "Standard NEXUS AI access",
-  "Basic progress analytics",
-];
-
-const PREMIUM_FEATURES = [
-  "Expanded NEXUS AI tutoring & quizzes",
-  "Full Digital Library access",
-  "Premium teacher video lessons & packs",
-  "Advanced subject & strand analytics",
-  "Expanded offline downloads",
-  "Verified Premium member badge",
-];
+const STATUS_CLASS: Record<ManualPayment["status"], string> = {
+  pending: "border-amber-accent/40 bg-amber-accent/15 text-amber-accent",
+  approved: "border-emerald-accent/40 bg-emerald-accent/15 text-emerald-accent",
+  rejected: "border-destructive/40 bg-destructive/15 text-destructive",
+  refunded: "border-destructive/40 bg-destructive/15 text-destructive",
+  reversed: "border-destructive/40 bg-destructive/15 text-destructive",
+};
 
 function PremiumPage() {
-  const { previewMode } = Route.useRouteContext();
-  const configured = !previewMode && isSupabaseConfigured();
   const queryClient = useQueryClient();
-
-  const { data: settings = DEFAULT_PLATFORM_SETTINGS } = useQuery({
-    ...platformSettingsQuery(),
-    enabled: configured,
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["manual-mpesa", "student"],
+    queryFn: getStudentManualPaymentData,
+    retry: false,
   });
-  const { data: transactions = [] } = useQuery({
-    ...mpesaTransactionsQuery(),
-    enabled: configured,
+  const settings = data?.settings ?? DEFAULT_MANUAL_PAYMENT_SETTINGS;
+  const plans = data?.plans.filter((plan) => plan.is_active) ?? [];
+  const paymentMethodAvailable = settings.available_methods.includes("M-Pesa Send Money");
+  const [selectedPlanId, setSelectedPlanId] = useState("");
+  const [transactionCode, setTransactionCode] = useState("");
+  const [amount, setAmount] = useState("");
+  const [senderPhone, setSenderPhone] = useState("");
+  const [description, setDescription] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [receipt, setReceipt] = useState<ManualPaymentReceipt | null>(null);
+
+  const selectedPlan = plans.find((plan) => plan.id === selectedPlanId) ?? plans[0];
+  const payments = data?.payments ?? [];
+
+  useEffect(() => {
+    if (selectedPlan && !amount) setAmount(String(selectedPlan.price_ksh));
+  }, [amount, selectedPlan]);
+
+  const submit = useMutation({
+    mutationFn: submitManualPayment,
+    onSuccess: async (payment) => {
+      setTransactionCode("");
+      setAmount("");
+      setSenderPhone("");
+      setDescription("");
+      await queryClient.invalidateQueries({ queryKey: ["manual-mpesa"] });
+      toast.success(`Payment submitted. Reference: ${payment.payment_reference}`);
+    },
+    onError: (submitError: Error) => toast.error(submitError.message),
   });
-  const { data: mpesaCfg } = useQuery({
-    queryKey: ["mpesa-config-status"],
-    queryFn: () => getMpesaConfigStatus(),
-    enabled: configured,
-  });
 
-  const [phone, setPhone] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [pendingReference, setPendingReference] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-
-  const price = 100;
-  const durationDays = settings.premium_duration_days;
-
-  async function onPay(event: FormEvent) {
-    event.preventDefault();
-    setStatusMessage(null);
-    setBusy(true);
+  async function copyNumber() {
     try {
-      const idempotencyKey = crypto.randomUUID();
-      const res = await initiateMpesaStkPush({
-        data: { phoneNumber: phone, idempotencyKey },
-      });
-      if (!res.ok) {
-        setStatusMessage(res.error);
-        toast.error(res.error);
-        return;
-      }
-      setPendingReference(res.reference);
-      setStatusMessage(`Check your phone to approve the M-Pesa payment. ${res.customerMessage}`);
-      toast.success("Check your phone to complete the M-Pesa payment.");
+      await navigator.clipboard.writeText(settings.recipient_number);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      const msg = "Could not start the M-Pesa payment. Please check the number and try again.";
-      setStatusMessage(msg);
-      toast.error(msg);
-    } finally {
-      setBusy(false);
+      toast.error("Could not copy the recipient number. Please copy it manually.");
     }
   }
 
-  async function verifyPending() {
-    if (!pendingReference) return;
-    setBusy(true);
-    try {
-      const res = await checkMpesaStkStatus({ data: { reference: pendingReference } });
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      setStatusMessage(`${res.status.toUpperCase()}: ${res.resultDesc}`);
-      if (res.status === "success") {
-        toast.success("Payment confirmed. Premium access is active.");
-        setPendingReference(null);
-        await queryClient.invalidateQueries({ queryKey: ["mpesa-transactions"] });
-      } else if (res.status === "pending") {
-        toast.info("Still waiting for M-Pesa confirmation.");
-      } else {
-        toast.error(res.resultDesc);
-        setPendingReference(null);
-      }
-    } finally {
-      setBusy(false);
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedPlan) {
+      toast.error("There are no active subscription plans available.");
+      return;
     }
+    const amountKsh = Number(amount);
+    if (!Number.isSafeInteger(amountKsh) || amountKsh <= 0) {
+      toast.error("Enter the amount you sent in whole Kenyan shillings.");
+      return;
+    }
+    submit.mutate({
+      transactionCode: transactionCode.trim().toUpperCase(),
+      amountKsh,
+      senderPhone: senderPhone.trim(),
+      planId: selectedPlan.id,
+      description: description.trim(),
+    });
   }
 
   return (
     <AppPage
-      title="Premium Membership"
-      intro={`Unlock expanded NEXUS AI tutoring, full Digital Library resources, and offline study packs for ${formatKsh(price)}.`}
+      title="M-Pesa subscription payment"
+      intro="Pay with M-Pesa Send Money. Every submission stays pending until an administrator manually verifies the transaction."
     >
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Panel title="Free Membership" subtitle="Included with every CBC NEXUS account">
-          <p className="font-display text-3xl font-bold tabular-nums">KSh 0</p>
-          <ul className="mt-5 grid gap-2.5 text-sm text-muted-foreground">
-            {FREE_FEATURES.map((f) => (
-              <li key={f} className="flex items-center gap-2.5">
-                <Check className="size-4 shrink-0 text-emerald-accent" aria-hidden />
-                {f}
-              </li>
-            ))}
-          </ul>
+      {error ? (
+        <Panel title="Payment service unavailable">
+          <p className="text-sm text-destructive">
+            {error instanceof Error ? error.message : "Could not load manual payment details."}
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            The manual-payment database and secure backend operations must be configured before submissions can be accepted.
+          </p>
+        </Panel>
+      ) : null}
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+        <Panel title="Choose a subscription" subtitle="Select an available CBC NEXUS plan">
+          {isLoading ? (
+            <p className="py-5 text-sm text-muted-foreground">Loading subscription plans…</p>
+          ) : plans.length === 0 ? (
+            <EmptyState icon={Crown} title="No active plans available">
+              Please check back later or contact an administrator.
+            </EmptyState>
+          ) : (
+            <div className="grid gap-3">
+              {plans.map((plan) => {
+                const active = selectedPlan?.id === plan.id;
+                return (
+                  <button
+                    key={plan.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedPlanId(plan.id);
+                      setAmount(String(plan.price_ksh));
+                    }}
+                    className={`rounded-2xl border p-4 text-left transition-colors ${
+                      active
+                        ? "border-lilac bg-lilac/10 shadow-glow"
+                        : "border-border bg-background/40 hover:border-lilac/50"
+                    }`}
+                  >
+                    <span className="flex items-start justify-between gap-3">
+                      <span>
+                        <span className="block font-semibold">{plan.name}</span>
+                        {plan.description ? (
+                          <span className="mt-1 block text-sm text-muted-foreground">{plan.description}</span>
+                        ) : null}
+                      </span>
+                      {active ? <Check className="size-5 text-lilac" aria-label="Selected" /> : null}
+                    </span>
+                    <span className="mt-3 block font-display text-2xl font-bold tabular-nums">
+                      {formatKsh(plan.price_ksh)}
+                      <span className="ml-2 text-xs font-medium text-muted-foreground">
+                        · {plan.duration_days} days
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </Panel>
 
-        <section className="kpi-purple flex flex-col justify-between rounded-2xl border p-6 shadow-glow">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 font-display text-xl font-bold">
-                <Crown className="size-5 text-amber-accent" aria-hidden />
-                Premium Membership
-              </h2>
-              <span className="text-xs font-medium text-cyan-accent">
-                Duration: {durationDays} days (configurable)
-              </span>
-            </div>
-            <p className="mt-3 font-display text-4xl font-bold tabular-nums">
-              {formatKsh(price)}
+        <Panel title="Pay by M-Pesa Send Money" subtitle="Never share your M-Pesa PIN with anyone">
+          {paymentMethodAvailable ? (
+            <>
+              <ol className="grid gap-2.5 text-sm text-muted-foreground">
+                {settings.instructions.map((instruction, index) => (
+                  <li key={`${instruction}-${index}`} className="flex gap-3">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-lilac/15 text-xs font-semibold text-lilac">
+                      {index + 1}
+                    </span>
+                    <span className="pt-0.5">{instruction.replace("shown below", settings.recipient_number)}</span>
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-5 rounded-xl border border-border bg-background/60 p-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Send money to</p>
+                {settings.recipient_name ? (
+                  <p className="mt-1 text-sm font-medium">{settings.recipient_name}</p>
+                ) : null}
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-xl font-bold tracking-wide">{settings.recipient_number}</span>
+                  <Button type="button" size="sm" variant="outline" onClick={() => void copyNumber()}>
+                    {copied ? <Check className="mr-1.5 size-4" /> : <Copy className="mr-1.5 size-4" />}
+                    {copied ? "Copied" : "Copy number"}
+                  </Button>
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Confirm the registered recipient name in M-Pesa before sending.
+                </p>
+              </div>
+            </>
+          ) : (
+            <p className="rounded-xl border border-amber-accent/30 bg-amber-accent/10 p-4 text-sm text-amber-accent">
+              M-Pesa Send Money is temporarily unavailable. Contact an administrator for assistance.
             </p>
-            <ul className="mt-5 grid gap-2.5 text-sm text-foreground/90">
-              {PREMIUM_FEATURES.map((f) => (
-                <li key={f} className="flex items-center gap-2.5">
-                  <Check className="size-4 shrink-0 text-cyan-accent" aria-hidden />
-                  {f}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <form onSubmit={(e) => void onPay(e)} className="mt-6 grid gap-3 border-t border-border/70 pt-5">
-            <div className="grid gap-1.5">
-              <Label htmlFor="mpesa-phone" className="flex items-center gap-1.5 text-sm">
-                <Smartphone className="size-4 text-emerald-accent" aria-hidden />
-                M-Pesa Phone Number
-              </Label>
-              <Input
-                id="mpesa-phone"
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="0712 345 678"
-                required
-                className="rounded-xl bg-background/70"
-              />
-            </div>
-
-            {statusMessage ? (
-              <p className="rounded-xl border border-border bg-background/60 px-3 py-2 text-xs text-foreground/90">
-                {statusMessage}
-              </p>
-            ) : null}
-
-            {!mpesaCfg?.configured && mpesaCfg ? (
-              <p className="text-xs text-amber-accent">
-                Server setup required for live Paystack M-Pesa: add{" "}
-                <span className="font-mono">{mpesaCfg.missingVars.join(", ")}</span> in Settings &gt; Secrets.
-                Payments are never simulated or activated without a signature-verified Paystack webhook and
-                transaction check.
-              </p>
-            ) : null}
-
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="submit"
-                disabled={busy || Boolean(pendingReference)}
-                className="flex-1 rounded-xl bg-gradient-brand shadow-glow"
-              >
-                {busy
-                  ? "Processing…"
-                  : pendingReference
-                    ? "Check your phone"
-                    : `Upgrade to Premium · ${formatKsh(price)}`}
-              </Button>
-              {pendingReference ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void verifyPending()}
-                  className="rounded-xl"
-                >
-                  Verify Payment
-                </Button>
-              ) : null}
-            </div>
-            <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              <ShieldCheck className="size-3.5 text-emerald-accent" aria-hidden />
-              Verified with Paystack before Premium is activated.
-            </p>
-          </form>
-        </section>
+          )}
+        </Panel>
       </div>
 
-      <Panel title="Payment History & Receipts" subtitle="Every M-Pesa transaction linked to your account">
-        {transactions.length === 0 ? (
-          <EmptyState icon={Receipt} title="No transactions yet">
-            Completed, pending, failed, and cancelled M-Pesa payments will appear here with reference numbers.
+      <Panel title="Submit payment for verification" subtitle="Your account is identified from your active sign-in">
+        <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-2">
+            <Label htmlFor="mpesa-plan">Subscription plan</Label>
+            <select
+              id="mpesa-plan"
+              value={selectedPlan?.id ?? ""}
+              onChange={(event) => {
+                const plan = plans.find((item) => item.id === event.target.value);
+                setSelectedPlanId(event.target.value);
+                if (plan) setAmount(String(plan.price_ksh));
+              }}
+              required
+              disabled={plans.length === 0}
+              className="h-10 rounded-xl border border-input bg-background px-3 text-sm"
+            >
+              {plans.map((plan) => (
+                <option key={plan.id} value={plan.id}>
+                  {plan.name} · {formatKsh(plan.price_ksh)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="mpesa-amount">Amount sent (KES)</Label>
+            <Input
+              id="mpesa-amount"
+              type="number"
+              min={1}
+              step={1}
+              inputMode="numeric"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              required
+              className="bg-background/60 tabular-nums"
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="mpesa-code">M-Pesa transaction code</Label>
+            <Input
+              id="mpesa-code"
+              value={transactionCode}
+              onChange={(event) => setTransactionCode(event.target.value.toUpperCase())}
+              autoCapitalize="characters"
+              autoComplete="off"
+              maxLength={12}
+              minLength={8}
+              pattern="[A-Za-z0-9]{8,12}"
+              placeholder="e.g. QWE1234567"
+              required
+              className="bg-background/60 font-mono uppercase"
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="mpesa-sender-phone">Sender’s M-Pesa phone number</Label>
+            <Input
+              id="mpesa-sender-phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              value={senderPhone}
+              onChange={(event) => setSenderPhone(event.target.value)}
+              placeholder="07XX XXX XXX"
+              required
+              className="bg-background/60"
+            />
+          </div>
+          <div className="grid gap-2 sm:col-span-2">
+            <Label htmlFor="mpesa-description">Payment description (optional)</Label>
+            <Textarea
+              id="mpesa-description"
+              rows={2}
+              maxLength={240}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="Optional note for the administrator"
+              className="bg-background/60"
+            />
+          </div>
+          <div className="flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:items-center">
+            <Button
+              type="submit"
+              variant="hero"
+              disabled={submit.isPending || plans.length === 0 || !paymentMethodAvailable}
+            >
+              {submit.isPending ? "Submitting…" : "Submit for verification"}
+            </Button>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <ShieldCheck className="size-4 text-emerald-accent" aria-hidden />
+              Access is not activated from a submitted transaction code.
+            </p>
+          </div>
+        </form>
+      </Panel>
+
+      <Panel title="Payment history" subtitle="Manual verification status and decisions">
+        {payments.length === 0 ? (
+          <EmptyState icon={Receipt} title="No payment submissions yet">
+            Submitted payments and their administrator decisions will appear here.
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Paystack Reference</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {transactions.map((t) => (
-                  <TableRow key={t.id}>
-                    <TableCell className="tabular-nums">
-                      {format(new Date(t.created_at), "d MMM yyyy, HH:mm")}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">{t.phone_number}</TableCell>
-                    <TableCell className="font-semibold tabular-nums">
-                      {formatKsh(t.amount_ksh)}
-                    </TableCell>
-                    <TableCell
-                      className={cn(
-                        "text-xs font-semibold capitalize",
-                        t.status === "success"
-                          ? "text-emerald-accent"
-                          : t.status === "pending"
-                            ? "text-amber-accent"
-                            : "text-destructive",
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead className="text-xs text-muted-foreground">
+                <tr className="border-b border-border">
+                  <th className="px-3 py-2">Submitted</th>
+                  <th className="px-3 py-2">Reference / transaction</th>
+                  <th className="px-3 py-2">Plan</th>
+                  <th className="px-3 py-2">Amount</th>
+                  <th className="px-3 py-2">Status</th>
+                  <th className="px-3 py-2">Decision details</th>
+                  <th className="px-3 py-2">Receipt</th>
+                </tr>
+              </thead>
+              <tbody>
+                {payments.map((payment) => (
+                  <tr key={payment.id} className="border-b border-border/70">
+                    <td className="whitespace-nowrap px-3 py-3">
+                      {format(new Date(payment.created_at), "d MMM yyyy, HH:mm")}
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className="block font-mono text-xs">{payment.payment_reference}</span>
+                      <span className="text-xs text-muted-foreground">{payment.transaction_code}</span>
+                    </td>
+                    <td className="px-3 py-3">{payment.plan_name ?? "Subscription"}</td>
+                    <td className="whitespace-nowrap px-3 py-3 tabular-nums">
+                      {formatKsh(payment.amount_ksh)}
+                    </td>
+                    <td className="px-3 py-3">
+                      <Badge variant="outline" className={STATUS_CLASS[payment.status]}>
+                        {payment.status.toUpperCase()}
+                      </Badge>
+                    </td>
+                    <td className="max-w-xs px-3 py-3 text-xs text-muted-foreground">
+                      {payment.reversal_reason
+                        ? payment.reversal_reason
+                        : payment.approved_at
+                        ? `Approved ${format(new Date(payment.approved_at), "d MMM yyyy")}`
+                        : payment.rejection_reason ?? "Awaiting administrator verification"}
+                    </td>
+                    <td className="px-3 py-3">
+                      {payment.receipt ? (
+                        <Button size="sm" variant="outline" onClick={() => setReceipt(payment.receipt ?? null)}>
+                          View receipt
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
                       )}
-                    >
-                      {t.status}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">
-                      {t.checkout_request_id || t.mpesa_receipt_number || "—"}
-                    </TableCell>
-                  </TableRow>
+                    </td>
+                  </tr>
                 ))}
-              </TableBody>
-            </Table>
+              </tbody>
+            </table>
           </div>
         )}
       </Panel>
+
+      <Dialog open={Boolean(receipt)} onOpenChange={(open) => !open && setReceipt(null)}>
+        <DialogContent className="max-h-[95vh] overflow-y-auto bg-panel sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Verified digital receipt</DialogTitle>
+            <DialogDescription>Receipt details are generated by the administrator approval record and cannot be edited.</DialogDescription>
+          </DialogHeader>
+          {receipt ? <PaymentReceipt receipt={receipt} /> : null}
+        </DialogContent>
+      </Dialog>
     </AppPage>
   );
 }

@@ -121,8 +121,8 @@ function HelpPage() {
           <CreditCard className="size-5 text-emerald-accent" />
           <h3 className="mt-3 font-display font-semibold">M-Pesa Payments</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            After completing an STK Push prompt on your phone, click Verify Status on the Premium
-            page to confirm your receipt number.
+            Use M-Pesa Send Money, submit the transaction code on the payment page, and wait for an
+            administrator to verify the transaction and update your payment status.
           </p>
         </div>
         <div className="rounded-2xl border border-border bg-gradient-panel p-5">

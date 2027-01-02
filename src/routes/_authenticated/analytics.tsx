@@ -36,11 +36,8 @@ import { adminOverviewQuery } from "@/lib/admin-queries";
 import { appHead } from "@/lib/app-head";
 import { GRADES } from "@/lib/auth-schemas";
 import { myAssignmentsQuery } from "@/lib/learning-queries";
-import {
-  CBC_SUBJECTS,
-  formatKsh,
-  mpesaTransactionsQuery,
-} from "@/lib/platform-queries";
+import { getAdminManualPaymentData } from "@/lib/manual-mpesa.functions";
+import { CBC_SUBJECTS, formatKsh } from "@/lib/platform-queries";
 import { downloadCsv, printReportPdf } from "@/lib/report-export";
 
 export const Route = createFileRoute("/_authenticated/analytics")({
@@ -65,7 +62,12 @@ function AnalyticsPage() {
   const { data: assignments = [] } = useQuery({ ...myAssignmentsQuery(), enabled: configured });
   const { data: exams = [] } = useQuery(examsQuery());
   const { data: attempts = [] } = useQuery(examAttemptsQuery());
-  const { data: tx = [] } = useQuery({ ...mpesaTransactionsQuery(), enabled: configured && isAdmin });
+  const { data: manualPayments } = useQuery({
+    queryKey: ["manual-mpesa", "admin"],
+    queryFn: getAdminManualPaymentData,
+    enabled: configured && isAdmin,
+    retry: false,
+  });
 
   const [gradeFilter, setGradeFilter] = useState("all");
   const [subjectFilter, setSubjectFilter] = useState("all");
@@ -106,9 +108,12 @@ function AnalyticsPage() {
   const completedAssignments = assignments.filter((a) => a.submitted || (a.submission_count ?? 0) > 0).length;
   const assignmentRate =
     assignments.length > 0 ? Math.round((completedAssignments / assignments.length) * 100) : null;
-  const verifiedRevenue = tx
-    .filter((t) => t.status === "success")
-    .reduce((sum, t) => sum + Number(t.amount_ksh || 0), 0);
+  const verifiedRevenue = (manualPayments?.payments ?? [])
+    .filter((payment) => payment.status === "approved")
+    .reduce(
+      (sum, payment) => sum + Number(payment.verified_amount_ksh ?? payment.amount_ksh),
+      0,
+    );
 
   function exportCsv() {
     downloadCsv(

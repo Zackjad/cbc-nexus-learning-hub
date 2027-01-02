@@ -115,20 +115,6 @@ export type CurriculumStrand = {
   learning_outcome: string | null;
 };
 
-export type MpesaTransaction = {
-  id: string;
-  user_id: string;
-  phone_number: string;
-  amount_ksh: number;
-  duration_days: number;
-  checkout_request_id: string | null;
-  mpesa_receipt_number: string | null;
-  status: "pending" | "success" | "failed" | "cancelled";
-  result_desc: string | null;
-  created_at: string;
-  verified_at: string | null;
-};
-
 export type PlatformSettings = {
   platform_name: string;
   premium_price_ksh: number;
@@ -314,21 +300,6 @@ export const curriculumSubjectsQuery = () =>
         .limit(200);
       if (error || !data) return [];
       return data as CurriculumSubject[];
-    },
-  });
-
-export const mpesaTransactionsQuery = () =>
-  queryOptions({
-    queryKey: ["mpesa-transactions"],
-    queryFn: async (): Promise<MpesaTransaction[]> => {
-      if (!isSupabaseConfigured()) return [];
-      const { data, error } = await dynamicDb()
-        .from("mpesa_transactions")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(100);
-      if (error || !data) return [];
-      return data as MpesaTransaction[];
     },
   });
 

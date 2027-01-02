@@ -39,11 +39,10 @@ import {
   curriculumSubjectsQuery,
   dynamicDb,
   formatKsh,
-  mpesaTransactionsQuery,
-  platformSettingsQuery,
   resourcesQuery,
   verificationsQuery,
 } from "@/lib/platform-queries";
+import { getAdminManualPaymentData } from "@/lib/manual-mpesa.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
@@ -62,8 +61,13 @@ function AdminOverview() {
   const { data: resources = [] } = useQuery({ ...resourcesQuery(), enabled: configured });
   const { data: verifications = [] } = useQuery({ ...verificationsQuery(), enabled: configured });
   const { data: subjects = [] } = useQuery({ ...curriculumSubjectsQuery(), enabled: configured });
-  const { data: transactions = [] } = useQuery({ ...mpesaTransactionsQuery(), enabled: configured });
-  const { data: settings } = useQuery({ ...platformSettingsQuery(), enabled: configured });
+  const { data: manualPayments } = useQuery({
+    queryKey: ["manual-mpesa", "admin"],
+    queryFn: getAdminManualPaymentData,
+    enabled: configured,
+    retry: false,
+  });
+  const transactions = manualPayments?.payments ?? [];
 
   const [modTab, setModTab] = useState<"pending" | "approved" | "rejected">("pending");
 
@@ -72,8 +76,11 @@ function AdminOverview() {
   const verifiedTeachersCount = verifications.filter((v) => v.status === "approved").length;
   const pendingVerifications = verifications.filter((v) => v.status === "pending").length;
 
-  const successfulTx = transactions.filter((t) => t.status === "success");
-  const monthlyRevenue = successfulTx.reduce((sum, t) => sum + t.amount_ksh, 0);
+  const approvedPayments = transactions.filter((payment) => payment.status === "approved");
+  const verifiedRevenue = approvedPayments.reduce(
+    (sum, payment) => sum + Number(payment.verified_amount_ksh ?? payment.amount_ksh),
+    0,
+  );
 
   const revenueChartData =
     overview?.signups.slice(-12).map((d) => ({
@@ -125,9 +132,9 @@ function AdminOverview() {
             tone="amber"
           />
           <StatCard
-            label="Monthly Revenue"
-            value={formatKsh(monthlyRevenue)}
-            sublabel={`Premium plan: KSh 100 / ${settings?.premium_duration_days ?? 30}d`}
+            label="Verified Revenue"
+            value={formatKsh(verifiedRevenue)}
+            sublabel="From administrator-approved payments"
             icon={TrendingUp}
             tone="emerald"
           />
@@ -312,8 +319,8 @@ function AdminOverview() {
             }
           >
             {transactions.length === 0 ? (
-              <EmptyState icon={CreditCard} title="No transactions recorded">
-                Verified M-Pesa payments (KSh 100 Premium) will appear here.
+              <EmptyState icon={CreditCard} title="No manual payment submissions">
+                Student M-Pesa Send Money submissions will appear here for manual verification.
               </EmptyState>
             ) : (
               <div className="overflow-x-auto">
@@ -335,20 +342,9 @@ function AdminOverview() {
                         <TableCell className="whitespace-nowrap text-xs font-semibold tabular-nums">
                           {formatKsh(t.amount_ksh)}
                         </TableCell>
-                        <TableCell
-                          className={cn(
-                            "text-xs font-semibold capitalize",
-                            t.status === "success"
-                              ? "text-emerald-accent"
-                              : t.status === "pending"
-                                ? "text-amber-accent"
-                                : "text-destructive",
-                          )}
-                        >
-                          {t.status}
-                        </TableCell>
+                        <TableCell className="text-xs font-semibold capitalize">{t.status}</TableCell>
                         <TableCell className="font-mono text-xs text-muted-foreground">
-                          {t.checkout_request_id || t.mpesa_receipt_number || "—"}
+                          {t.payment_reference}
                         </TableCell>
                       </TableRow>
                     ))}
