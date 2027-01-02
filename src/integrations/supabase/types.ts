@@ -265,6 +265,96 @@ export type Database = {
         }
         Relationships: []
       }
+      class_announcements: {
+        Row: {
+          author_id: string
+          body: string
+          class_id: string
+          created_at: string
+          id: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          body: string
+          class_id: string
+          created_at?: string
+          id?: string
+          title: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          class_id?: string
+          created_at?: string
+          id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_announcements_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_announcements_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      class_conversations: {
+        Row: {
+          class_id: string
+          created_at: string
+          id: string
+          learner_id: string
+          teacher_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          created_at?: string
+          id?: string
+          learner_id: string
+          teacher_id: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          id?: string
+          learner_id?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_conversations_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_conversations_learner_id_fkey"
+            columns: ["learner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_conversations_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       class_members: {
         Row: {
           class_id: string
@@ -293,6 +383,46 @@ export type Database = {
           {
             foreignKeyName: "class_members_student_id_fkey"
             columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      class_messages: {
+        Row: {
+          body: string
+          conversation_id: string
+          created_at: string
+          id: string
+          sender_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          sender_id: string
+        }
+        Update: {
+          body?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          sender_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "class_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_messages_sender_id_fkey"
+            columns: ["sender_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -677,6 +807,53 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      office_hour_bookings: {
+        Row: {
+          class_id: string
+          created_at: string
+          id: string
+          learner_id: string
+          slot_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          created_at?: string
+          id?: string
+          learner_id: string
+          slot_id: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          id?: string
+          learner_id?: string
+          slot_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "office_hour_bookings_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "office_hour_bookings_learner_id_fkey"
+            columns: ["learner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "office_hour_bookings_slot_id_class_id_fkey"
+            columns: ["slot_id", "class_id"]
+            isOneToOne: false
+            referencedRelation: "teacher_office_hours"
+            referencedColumns: ["id", "class_id"]
           },
         ]
       }
@@ -1076,6 +1253,55 @@ export type Database = {
           },
         ]
       }
+      teacher_office_hours: {
+        Row: {
+          class_id: string
+          created_at: string
+          ends_at: string
+          id: string
+          is_booked: boolean
+          notes: string | null
+          starts_at: string
+          teacher_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          created_at?: string
+          ends_at: string
+          id?: string
+          is_booked?: boolean
+          notes?: string | null
+          starts_at: string
+          teacher_id: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          ends_at?: string
+          id?: string
+          is_booked?: boolean
+          notes?: string | null
+          starts_at?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_office_hours_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teacher_office_hours_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teacher_verifications: {
         Row: {
           created_at: string
@@ -1225,6 +1451,7 @@ export type Database = {
           submitted_at: string
         }[]
       }
+      book_teacher_office_hour: { Args: { _slot_id: string }; Returns: string }
       can_read_classroom_file: { Args: { _name: string }; Returns: boolean }
       can_view_avatar: { Args: { _owner: string }; Returns: boolean }
       class_roster: {
